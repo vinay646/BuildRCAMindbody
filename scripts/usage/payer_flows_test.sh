@@ -12,7 +12,8 @@ echo "parent=$parent child=$child order=$order $(q "SELECT OrderNumber, Status F
 grp() { q "SELECT Id, BillingArrangement.Name, BillingArrangement.Status FROM BillingScheduleGroup WHERE Id IN (SELECT BillingScheduleGroupId FROM BillingSchedule WHERE ReferenceEntityId = '$order')"; }
 for _ in 1 2 3 4 5 6 7 8; do sleep 15; G=$(grp); echo "$G" | grep -q 'Bill to' && break; done
 echo "== FLOW 2 groups: $G"
-echo "ARRANGEMENT $(q "SELECT BillingArrangement.Name, BillingArrangement.Status, Account.Name, BillingAccount.Name, BillingPercentage FROM BillingArrangementLine WHERE AccountId = '$parent'")"
+echo "QUOTE OVERRIDE $(q "SELECT Payer_Override__r.Name, Payer_Override_Reason__c FROM Quote WHERE Id IN (SELECT QuoteId FROM Order WHERE Id = '$order')")"
+echo "ARRANGEMENT $(q "SELECT BillingArrangement.Name, BillingArrangement.Status, Account.Name, BillingAccount.Name, BillingPercentage FROM BillingArrangementLine WHERE AccountId = '${OVERRIDE:-$parent}'")"
 echo "BILLING ACCOUNT $(q "SELECT Name, BillToContact.Name, PrimaryBillAddrCity, PaymentTerm.Name FROM BillingAccount WHERE AccountId = '$parent'")"
 echo "FLOW ERRORS $(q "SELECT FlowVersionView.FlowDefinitionView.ApiName, ErrorMessage FROM FlowInterviewLog WHERE CreatedDate = TODAY AND InterviewStatus = 'Error' ORDER BY CreatedDate DESC LIMIT 3" 2>/dev/null)"
 BS=$(q "SELECT Id FROM BillingSchedule WHERE ReferenceEntityId = '$order'" | jq -c '[.[].Id]'); d=$(date -u +%Y-%m-%d)
