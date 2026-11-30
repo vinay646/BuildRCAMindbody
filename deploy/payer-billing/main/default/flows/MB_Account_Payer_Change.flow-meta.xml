@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <assignments>
+        <name>Point_To_Payer</name><label>Point group to new payer</label><locationX>0</locationX><locationY>0</locationY>
+        <assignmentItems><assignToReference>Loop_Groups.BillingArrangementId</assignToReference><operator>Assign</operator><value><elementReference>arrangementId</elementReference></value></assignmentItems>
+        <assignmentItems><assignToReference>groupsToUpdate</assignToReference><operator>Add</operator><value><elementReference>Loop_Groups</elementReference></value></assignmentItems>
+        <connector><targetReference>Loop_Groups</targetReference></connector>
+    </assignments>
+    <assignments>
+        <name>Clear_Payer</name><label>Bill the account itself</label><locationX>0</locationX><locationY>0</locationY>
+        <assignmentItems><assignToReference>Loop_Groups.BillingArrangementId</assignToReference><operator>Assign</operator></assignmentItems>
+        <assignmentItems><assignToReference>groupsToUpdate</assignToReference><operator>Add</operator><value><elementReference>Loop_Groups</elementReference></value></assignmentItems>
+        <connector><targetReference>Loop_Groups</targetReference></connector>
+    </assignments>
+    <decisions>
+        <name>New_Payer_Type</name><label>New payer?</label><locationX>0</locationX><locationY>0</locationY>
+        <defaultConnector><targetReference>Get_Groups</targetReference></defaultConnector><defaultConnectorLabel>Self-Pay now</defaultConnectorLabel>
+        <rules><name>Other_Payer</name><conditionLogic>and</conditionLogic>
+            <conditions><leftValueReference>$Record.Resolved_Payer__c</leftValueReference><operator>IsBlank</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
+            <connector><targetReference>Get_Payer_Arrangement</targetReference></connector><label>Another payer</label></rules>
+    </decisions>
+    <decisions>
+        <name>Has_Arrangement</name><label>Arrangement available?</label><locationX>0</locationX><locationY>0</locationY>
+        <defaultConnectorLabel>No (payer data incomplete)</defaultConnectorLabel>
+        <rules><name>Arr_Yes</name><conditionLogic>and</conditionLogic>
+            <conditions><leftValueReference>arrangementId</leftValueReference><operator>IsBlank</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
+            <connector><targetReference>Get_Groups</targetReference></connector><label>Yes</label></rules>
+    </decisions>
+    <decisions>
+        <name>Has_Override</name><label>Quote has a Payer Override?</label><locationX>0</locationX><locationY>0</locationY>
+        <defaultConnector><targetReference>Self_Pay_Now</targetReference></defaultConnector><defaultConnectorLabel>No</defaultConnectorLabel>
+        <rules><name>Override_Yes</name><conditionLogic>and</conditionLogic>
+            <conditions><leftValueReference>Get_Quote.Payer_Override__c</leftValueReference><operator>IsBlank</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
+            <connector><targetReference>Loop_Groups</targetReference></connector><label>Yes (keep it)</label></rules>
+    </decisions>
+    <decisions>
+        <name>Self_Pay_Now</name><label>Self-Pay now?</label><locationX>0</locationX><locationY>0</locationY>
+        <defaultConnector><targetReference>Point_To_Payer</targetReference></defaultConnector><defaultConnectorLabel>No</defaultConnectorLabel>
+        <rules><name>SelfPay_Yes</name><conditionLogic>and</conditionLogic>
+            <conditions><leftValueReference>$Record.Resolved_Payer__c</leftValueReference><operator>IsBlank</operator><rightValue><booleanValue>true</booleanValue></rightValue></conditions>
+            <connector><targetReference>Clear_Payer</targetReference></connector><label>Yes</label></rules>
+    </decisions>
+    <decisions>
+        <name>Any_To_Update</name><label>Groups to update?</label><locationX>0</locationX><locationY>0</locationY>
+        <defaultConnectorLabel>No</defaultConnectorLabel>
+        <rules><name>Any_Yes</name><conditionLogic>and</conditionLogic>
+            <conditions><leftValueReference>groupsToUpdate</leftValueReference><operator>IsEmpty</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
+            <connector><targetReference>Update_Groups</targetReference></connector><label>Yes</label></rules>
+    </decisions>
+    <description>MR-158 (MB-BIL-06): when an account's Resolved Payer changes (Payer Type changed or the account moved in the hierarchy), repoints its billing schedule groups to the new payer's "Bill to &lt;payer&gt; 100%" arrangement, or clears it when the account is now Self-Pay, after the save. Groups whose quote has a Payer Override keep it. Only invoices not yet created follow the change.</description>
+    <environments>Default</environments>
+    <interviewLabel>MB Account Payer Change {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>MB Account Payer Change</label>
+    <loops>
+        <name>Loop_Groups</name><label>Each billing schedule group</label><locationX>0</locationX><locationY>0</locationY>
+        <collectionReference>Get_Groups</collectionReference><iterationOrder>Asc</iterationOrder>
+        <nextValueConnector><targetReference>Get_Order</targetReference></nextValueConnector>
+        <noMoreValuesConnector><targetReference>Any_To_Update</targetReference></noMoreValuesConnector>
+    </loops>
+    <processMetadataValues><name>BuilderType</name><value><stringValue>LightningFlowBuilder</stringValue></value></processMetadataValues>
+    <processMetadataValues><name>CanvasMode</name><value><stringValue>AUTO_LAYOUT_CANVAS</stringValue></value></processMetadataValues>
+    <processType>AutoLaunchedFlow</processType>
+    <recordLookups>
+        <name>Get_Groups</name><label>Get the account's billing schedule groups</label><locationX>0</locationX><locationY>0</locationY>
+        <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
+        <connector><targetReference>Loop_Groups</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>BillingAccountId</field><operator>EqualTo</operator><value><elementReference>$Record.Id</elementReference></value></filters>
+        <getFirstRecordOnly>false</getFirstRecordOnly><object>BillingScheduleGroup</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+    <recordLookups>
+        <name>Get_Order</name><label>Get order</label><locationX>0</locationX><locationY>0</locationY>
+        <assignNullValuesIfNoRecordsFound>true</assignNullValuesIfNoRecordsFound>
+        <connector><targetReference>Get_Quote</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>Id</field><operator>EqualTo</operator><value><elementReference>Loop_Groups.ReferenceEntityId</elementReference></value></filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly><object>Order</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+    <recordLookups>
+        <name>Get_Quote</name><label>Get quote</label><locationX>0</locationX><locationY>0</locationY>
+        <assignNullValuesIfNoRecordsFound>true</assignNullValuesIfNoRecordsFound>
+        <connector><targetReference>Has_Override</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>Id</field><operator>EqualTo</operator><value><elementReference>Get_Order.QuoteId</elementReference></value></filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly><object>Quote</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+    <recordUpdates>
+        <name>Update_Groups</name><label>Update groups</label><locationX>0</locationX><locationY>0</locationY>
+        <inputReference>groupsToUpdate</inputReference>
+    </recordUpdates>
+    <start>
+        <locationX>0</locationX><locationY>0</locationY>
+        <filterLogic>and</filterLogic>
+        <filters><field>Resolved_Payer__c</field><operator>IsChanged</operator><value><booleanValue>true</booleanValue></value></filters>
+        <object>Account</object>
+        <recordTriggerType>Update</recordTriggerType>
+        <scheduledPaths><connector><targetReference>New_Payer_Type</targetReference></connector><pathType>AsyncAfterCommit</pathType></scheduledPaths>
+        <triggerType>RecordAfterSave</triggerType>
+    </start>
+    <status>Active</status>
+    <subflows>
+        <name>Get_Payer_Arrangement</name><label>Get new payer's arrangement</label><locationX>0</locationX><locationY>0</locationY>
+        <connector><targetReference>Has_Arrangement</targetReference></connector>
+        <flowName>MB_Payer_Arrangement</flowName>
+        <inputAssignments><name>payerId</name><value><elementReference>$Record.Resolved_Payer__c</elementReference></value></inputAssignments>
+        <outputAssignments><assignToReference>arrangementId</assignToReference><name>arrangementId</name></outputAssignments>
+    </subflows>
+    <variables><name>arrangementId</name><dataType>String</dataType><isCollection>false</isCollection><isInput>false</isInput><isOutput>false</isOutput></variables>
+    <variables><name>groupsToUpdate</name><dataType>SObject</dataType><isCollection>true</isCollection><isInput>false</isInput><isOutput>false</isOutput><objectType>BillingScheduleGroup</objectType></variables>
+</Flow>
