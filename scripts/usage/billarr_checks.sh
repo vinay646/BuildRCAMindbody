@@ -8,21 +8,17 @@ gen() { BS=$(q "SELECT Id FROM BillingSchedule WHERE BillingScheduleGroupId = '$
   sf api request rest "$API/commerce/invoicing/invoices/collection/actions/generate" --method POST --body "{\"billingScheduleIds\":$BS,\"action\":\"Draft\",\"invoiceDate\":\"$1\",\"targetDate\":\"$1\"}" --target-org target 2>&1 | jq -c '{success, e: (.errors[0].message // "")[0:160]}'; }
 invs() { q "SELECT DocumentNumber, Status, BillingAccount.Name, BillingArrangement.Name, BillingArrangementVerNumber, TotalAmount, CreatedDate FROM Invoice WHERE Id IN (SELECT InvoiceId FROM InvoiceLine WHERE BillingSchedule.BillingScheduleGroupId = '$GID') ORDER BY CreatedDate"; }
 sched() { q "SELECT Status, NextBillingDate, BilledAmount, TotalAmount FROM BillingSchedule WHERE BillingScheduleGroupId = '$GID'"; }
-echo "== reset: delete draft invoices from the 60/40 test"
-for i in $(q "SELECT Id FROM Invoice WHERE DocumentNumber IN ('DOC-000000008','DOC-000000009') AND Status = 'Draft'" | jq -r '.[].Id'); do echo "del $i $(sf data delete record --sobject Invoice --record-id $i --target-org target --json | jq -c .status)"; done
-echo "SCHEDULE $(sched)"
-echo "== CHECK 1: one 100% line to another account"
-echo "$(ax scripts/usage/apex/billarr_100.apex)"
-echo "$(setarr 'Bill to MBPayer Parent 100%')"
-echo "GENERATE $(gen $(date -u +%Y-%m-%d))"; sleep 60
-echo "INVOICES $(invs)"; echo "SCHEDULE $(sched)"
 echo "== CHECK 2: change the arrangement after the first invoice, then bill the next period"
+I11=$(q "SELECT Id FROM Invoice WHERE DocumentNumber = 'DOC-000000011'" | jq -r '.[0].Id')
+echo "POST DOC-11 $(sf data update record --sobject Invoice --record-id $I11 --values "Status=Posted" --target-org target --json 2>&1 | jq -c '{status, message}')"; sleep 20
+echo "SCHEDULE AFTER POST $(sched)"
+echo "DOC-9 $(q "SELECT DocumentNumber, Status, BillingAccount.Name FROM Invoice WHERE DocumentNumber = 'DOC-000000009'")"
 echo "$(setarr 'MB Split 60-40')"
 echo "BSG NOW $(q "SELECT BillingArrangement.Name FROM BillingScheduleGroup WHERE Id = '$GID'")"
 NEXT=$(sched | jq -r '.[0].NextBillingDate'); echo "next period $NEXT"
 echo "GENERATE NEXT $(gen $NEXT)"; sleep 60
 echo "INVOICES $(invs)"
 echo "== CHECK 3: can flows run on Billing Schedule Group"
-echo "ENTITY $(q "SELECT QualifiedApiName, IsTriggerable, IsProcessEnabled, IsFlsEnabled FROM EntityDefinition WHERE QualifiedApiName IN ('BillingScheduleGroup','BillingSchedule','Order')")"
+echo "ENTITY $(q "SELECT QualifiedApiName, IsTriggerable, IsProcessEnabled FROM EntityDefinition WHERE QualifiedApiName IN ('BillingScheduleGroup','BillingSchedule','Order')")"
 echo "== CHECK 4: usage billing schedules and their groups"
 echo "USAGE BS $(q "SELECT BillingScheduleGroupId, BillingScheduleGroup.BillingArrangementId, Status, ReferenceEntity.Name, BillingAccount.Name FROM BillingSchedule WHERE ReferenceEntityId IN (SELECT Id FROM Order WHERE OrderNumber = '00000125')")"
