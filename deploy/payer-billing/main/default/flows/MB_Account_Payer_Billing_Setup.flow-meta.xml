@@ -10,8 +10,8 @@
     <processType>AutoLaunchedFlow</processType>
     <start>
         <locationX>0</locationX><locationY>0</locationY>
-        <doesRequireRecordChangedToMeetCriteria>false</doesRequireRecordChangedToMeetCriteria>
-        <filterFormula>AND(ISPICKVAL({!$Record.Payer_Type__c}, &apos;Self-Pay&apos;), OR(ISNEW(), ISCHANGED({!$Record.Payer_Type__c})))</filterFormula>
+        <doesRequireRecordChangedToMeetCriteria>true</doesRequireRecordChangedToMeetCriteria>
+        <filterFormula>AND(ISPICKVAL({!$Record.Payer_Type__c}, &apos;Self-Pay&apos;), TRUE)</filterFormula>
         <object>Account</object>
         <recordTriggerType>CreateAndUpdate</recordTriggerType>
         <scheduledPaths><connector><targetReference>Set_Up_Payer</targetReference></connector><pathType>AsyncAfterCommit</pathType></scheduledPaths>
