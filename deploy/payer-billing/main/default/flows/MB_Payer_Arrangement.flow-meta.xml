@@ -47,14 +47,20 @@
     <decisions>
         <name>Data_Complete</name><label>Bill-to contact, billing address and payment term found?</label><locationX>0</locationX><locationY>0</locationY>
         <defaultConnectorLabel>No</defaultConnectorLabel>
-        <rules><name>Complete_Yes</name><conditionLogic>and</conditionLogic>
+        <rules><name>Complete_Yes</name><conditionLogic>1 AND (2 OR 4) AND 3</conditionLogic>
             <conditions><leftValueReference>Get_Contact</leftValueReference><operator>IsNull</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
             <conditions><leftValueReference>Get_Address</leftValueReference><operator>IsNull</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
             <conditions><leftValueReference>Get_Payment_Term</leftValueReference><operator>IsNull</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
+            <conditions><leftValueReference>Get_Payer.BillingStreet</leftValueReference><operator>IsBlank</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
             <connector><targetReference>Create_Billing_Account</targetReference></connector><label>Yes</label></rules>
     </decisions>
-    <description>MR-158 (MB-BIL-06): returns the Active "Bill to &lt;payer&gt; 100%" billing arrangement for a payer account, creating it when missing: the payer's billing account (bill-to contact = the payer's first contact, address = its Billing contact point address, first payment term), the arrangement, one 100% line, then Active. Returns blank when the payer's contact or billing address is missing, so callers leave billing on the ordering account.</description>
+    <description>MR-158 (MB-BIL-06): returns the Active "Bill to &lt;payer&gt; 100%" billing arrangement for a payer account, creating it when missing: the payer's billing account (bill-to contact = the payer's first contact, address = its Billing contact point address, else the account's billing address, first payment term), the arrangement, one 100% line, then Active. Returns blank when the payer's contact or billing address is missing, so callers leave billing on the ordering account.</description>
     <environments>Default</environments>
+    <formulas><name>AddrStreet</name><dataType>String</dataType><expression>IF(NOT(ISBLANK({!Get_Address.Street})), {!Get_Address.Street}, {!Get_Payer.BillingStreet})</expression></formulas>
+    <formulas><name>AddrCity</name><dataType>String</dataType><expression>IF(NOT(ISBLANK({!Get_Address.City})), {!Get_Address.City}, {!Get_Payer.BillingCity})</expression></formulas>
+    <formulas><name>AddrState</name><dataType>String</dataType><expression>IF(NOT(ISBLANK({!Get_Address.State})), {!Get_Address.State}, {!Get_Payer.BillingState})</expression></formulas>
+    <formulas><name>AddrPostalCode</name><dataType>String</dataType><expression>IF(NOT(ISBLANK({!Get_Address.PostalCode})), {!Get_Address.PostalCode}, {!Get_Payer.BillingPostalCode})</expression></formulas>
+    <formulas><name>AddrCountry</name><dataType>String</dataType><expression>IF(NOT(ISBLANK({!Get_Address.Country})), {!Get_Address.Country}, {!Get_Payer.BillingCountry})</expression></formulas>
     <formulas><name>ArrangementName</name><dataType>String</dataType><expression>LEFT(&apos;Bill to &apos; &amp; {!Get_Payer.Name} &amp; &apos; 100%&apos;, 80)</expression></formulas>
     <interviewLabel>MB Payer Arrangement {!$Flow.CurrentDateTime}</interviewLabel>
     <label>MB Payer Arrangement</label>
@@ -69,11 +75,11 @@
         <inputAssignments><field>AccountId</field><value><elementReference>payerId</elementReference></value></inputAssignments>
         <inputAssignments><field>BillToContactId</field><value><elementReference>Get_Contact.Id</elementReference></value></inputAssignments>
         <inputAssignments><field>PaymentTermId</field><value><elementReference>Get_Payment_Term.Id</elementReference></value></inputAssignments>
-        <inputAssignments><field>PrimaryBillAddrStreet</field><value><elementReference>Get_Address.Street</elementReference></value></inputAssignments>
-        <inputAssignments><field>PrimaryBillAddrCity</field><value><elementReference>Get_Address.City</elementReference></value></inputAssignments>
-        <inputAssignments><field>PrimaryBillAddrState</field><value><elementReference>Get_Address.State</elementReference></value></inputAssignments>
-        <inputAssignments><field>PrimaryBillAddrPostalCode</field><value><elementReference>Get_Address.PostalCode</elementReference></value></inputAssignments>
-        <inputAssignments><field>PrimaryBillAddrCountry</field><value><elementReference>Get_Address.Country</elementReference></value></inputAssignments>
+        <inputAssignments><field>PrimaryBillAddrStreet</field><value><elementReference>AddrStreet</elementReference></value></inputAssignments>
+        <inputAssignments><field>PrimaryBillAddrCity</field><value><elementReference>AddrCity</elementReference></value></inputAssignments>
+        <inputAssignments><field>PrimaryBillAddrState</field><value><elementReference>AddrState</elementReference></value></inputAssignments>
+        <inputAssignments><field>PrimaryBillAddrPostalCode</field><value><elementReference>AddrPostalCode</elementReference></value></inputAssignments>
+        <inputAssignments><field>PrimaryBillAddrCountry</field><value><elementReference>AddrCountry</elementReference></value></inputAssignments>
         <object>BillingAccount</object><storeOutputAutomatically>true</storeOutputAutomatically>
     </recordCreates>
     <recordCreates>
