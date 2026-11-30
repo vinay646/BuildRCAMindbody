@@ -536,16 +536,6 @@
                 <identifier>RecordPrior_system__cField</identifier>
             </fieldInstance>
         </itemInstances>
-        <itemInstances>
-            <fieldInstance>
-                <fieldInstanceProperties>
-                    <name>uiBehavior</name>
-                    <value>none</value>
-                </fieldInstanceProperties>
-                <fieldItem>Record.Pricebook2Id</fieldItem>
-                <identifier>RecordMBPricebook2IdField</identifier>
-            </fieldInstance>
-        </itemInstances>
         <name>Facet-466fc800-09fa-473c-953d-a2b0b2724824</name>
         <type>Facet</type>
     </flexiPageRegions>
