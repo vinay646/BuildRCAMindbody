@@ -20,9 +20,9 @@ for a in $ACC $B; do
 done
 BAA=$(eval echo \$BA_$ACC); BAB=$(eval echo \$BA_$B)
 # 3 arrangement 60/40, then activate
-ARR=$(mk BillingArrangement "Name='MB Split 60-40' Status=Draft ShouldBillRemainderToAccount=true"); echo "ARR $ARR"
-echo "LINE A $(mk BillingArrangementLine "BillingArrangementId=$ARR AccountId=$ACC BillingAccountId=$BAA BillingPercentage=60 BillingArrangementLineName='Main payer 60'")"
-echo "LINE B $(mk BillingArrangementLine "BillingArrangementId=$ARR AccountId=$B BillingAccountId=$BAB BillingPercentage=40 BillingArrangementLineName='Second payer 40'")"
+ARR=$(q "SELECT Id FROM BillingArrangement WHERE Name = 'MB Split 60-40' LIMIT 1" | jq -r '.[0].Id // empty'); [ -z "$ARR" ] && ARR=$(mk BillingArrangement "Name='MB Split 60-40' Status=Draft ShouldBillRemainderToAccount=true"); echo "ARR $ARR"
+echo "LINE A $(mk BillingArrangementLine "BillingArrangementId=$ARR AccountId=$ACC BillingAccountId=$BAA BillingPercentage=60")"
+echo "LINE B $(mk BillingArrangementLine "BillingArrangementId=$ARR AccountId=$B BillingAccountId=$BAB BillingPercentage=40")"
 echo "ACTIVATE $(sf data update record --sobject BillingArrangement --record-id $ARR --values "Status=Active" --target-org target --json 2>&1 | jq -c '{status, message}')"
 echo "ARR NOW $(q "SELECT Status, RemainderBillingPercentage, VersionNumber FROM BillingArrangement WHERE Id = '$ARR'")"
 # 4 on the billing schedule group
@@ -33,4 +33,5 @@ echo "GENERATE $(sf api request rest "$API/commerce/invoicing/invoices/collectio
 for _ in 1 2 3 4 5 6 7 8; do sleep 15; INV=$(q "SELECT Id, DocumentNumber, Status, BillingAccount.Name, BillingArrangementId, BillingArrangementVerNumber, TotalAmount FROM Invoice WHERE BillingArrangementId = '$ARR'"); [ "$INV" != "[]" ] && break; done
 echo "INVOICES WITH ARRANGEMENT $INV"
 echo "ALL TODAY $(q "SELECT DocumentNumber, BillingAccount.Name, BillingArrangementId, TotalAmount, CreatedDate FROM Invoice WHERE CreatedDate = TODAY ORDER BY CreatedDate DESC LIMIT 5")"
+echo "SCHEDULES AFTER $(q "SELECT Status, TotalAmount, BillingAccountId FROM BillingSchedule WHERE BillingScheduleGroupId = '$GID'")"
 echo "ERRORS $(q "SELECT Id, ErrorCode, ErrorMessage FROM InvoiceBatchRun WHERE CreatedDate = TODAY LIMIT 3" ) $(q "SELECT Id, Status, ErrorMessage FROM BillingScheduleGroup WHERE Id = '$GID'")"
