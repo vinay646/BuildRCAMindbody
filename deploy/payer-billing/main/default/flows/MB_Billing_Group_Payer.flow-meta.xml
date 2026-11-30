@@ -6,7 +6,7 @@
         <defaultConnectorLabel>No (Self-Pay)</defaultConnectorLabel>
         <rules><name>Other_Yes</name><conditionLogic>and</conditionLogic>
             <conditions><leftValueReference>PayerId</leftValueReference><operator>IsBlank</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
-            <conditions><leftValueReference>PayerId</leftValueReference><operator>NotEqualTo</operator><rightValue><elementReference>Get_Order.AccountId</elementReference></rightValue></conditions>
+            <conditions><leftValueReference>PayerId</leftValueReference><operator>NotEqualTo</operator><rightValue><elementReference>$Record.BillingAccountId</elementReference></rightValue></conditions>
             <connector><targetReference>Get_Payer_Arrangement</targetReference></connector><label>Yes</label></rules>
     </decisions>
     <decisions>
@@ -16,7 +16,7 @@
             <conditions><leftValueReference>arrangementId</leftValueReference><operator>IsBlank</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
             <connector><targetReference>Set_Arrangement</targetReference></connector><label>Yes</label></rules>
     </decisions>
-    <description>MR-158 (MB-BIL-06): when an activated order creates a billing schedule group, bills it to the payer, after the save: the quote's Payer Override, else the ordering account's Resolved Payer. Sets that payer's "Bill to &lt;payer&gt; 100%" billing arrangement on the group (subflow MB Payer Arrangement). Self-Pay accounts keep standard billing to the ordering account.</description>
+    <description>MR-158 (MB-BIL-06): when an activated order creates a billing schedule group (one per asset; its order is found through the group's billing schedule), bills it to the payer, after the save: the quote's Payer Override, else the ordering account's Resolved Payer. Sets that payer's "Bill to &lt;payer&gt; 100%" billing arrangement on the group (subflow MB Payer Arrangement). Self-Pay accounts keep standard billing to the ordering account.</description>
     <environments>Default</environments>
     <formulas><name>PayerId</name><dataType>String</dataType><expression>IF(NOT(ISBLANK({!Get_Quote.Payer_Override__c})), {!Get_Quote.Payer_Override__c}, {!Get_Account.Resolved_Payer__c})</expression></formulas>
     <interviewLabel>MB Billing Group Payer {!$Flow.CurrentDateTime}</interviewLabel>
@@ -29,7 +29,7 @@
         <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
         <connector><targetReference>Get_Quote</targetReference></connector>
         <filterLogic>and</filterLogic>
-        <filters><field>Id</field><operator>EqualTo</operator><value><elementReference>$Record.ReferenceEntityId</elementReference></value></filters>
+        <filters><field>Id</field><operator>EqualTo</operator><value><elementReference>Get_Schedule.ReferenceEntityId</elementReference></value></filters>
         <getFirstRecordOnly>true</getFirstRecordOnly><object>Order</object><storeOutputAutomatically>true</storeOutputAutomatically>
     </recordLookups>
     <recordLookups>
@@ -45,8 +45,16 @@
         <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
         <connector><targetReference>Payer_Is_Other</targetReference></connector>
         <filterLogic>and</filterLogic>
-        <filters><field>Id</field><operator>EqualTo</operator><value><elementReference>Get_Order.AccountId</elementReference></value></filters>
+        <filters><field>Id</field><operator>EqualTo</operator><value><elementReference>$Record.BillingAccountId</elementReference></value></filters>
         <getFirstRecordOnly>true</getFirstRecordOnly><object>Account</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+    <recordLookups>
+        <name>Get_Schedule</name><label>Get a billing schedule of the group</label><locationX>0</locationX><locationY>0</locationY>
+        <assignNullValuesIfNoRecordsFound>true</assignNullValuesIfNoRecordsFound>
+        <connector><targetReference>Get_Order</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>BillingScheduleGroupId</field><operator>EqualTo</operator><value><elementReference>$Record.Id</elementReference></value></filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly><object>BillingSchedule</object><storeOutputAutomatically>true</storeOutputAutomatically>
     </recordLookups>
     <recordUpdates>
         <name>Set_Arrangement</name><label>Set payer arrangement on the group</label><locationX>0</locationX><locationY>0</locationY>
@@ -59,7 +67,7 @@
         <locationX>0</locationX><locationY>0</locationY>
         <object>BillingScheduleGroup</object>
         <recordTriggerType>Create</recordTriggerType>
-        <scheduledPaths><connector><targetReference>Get_Order</targetReference></connector><pathType>AsyncAfterCommit</pathType></scheduledPaths>
+        <scheduledPaths><connector><targetReference>Get_Schedule</targetReference></connector><pathType>AsyncAfterCommit</pathType></scheduledPaths>
         <triggerType>RecordAfterSave</triggerType>
     </start>
     <status>Active</status>

@@ -55,7 +55,7 @@
     <loops>
         <name>Loop_Groups</name><label>Each billing schedule group</label><locationX>0</locationX><locationY>0</locationY>
         <collectionReference>Get_Groups</collectionReference><iterationOrder>Asc</iterationOrder>
-        <nextValueConnector><targetReference>Get_Order</targetReference></nextValueConnector>
+        <nextValueConnector><targetReference>Get_Schedule</targetReference></nextValueConnector>
         <noMoreValuesConnector><targetReference>Any_To_Update</targetReference></noMoreValuesConnector>
     </loops>
     <processMetadataValues><name>BuilderType</name><value><stringValue>LightningFlowBuilder</stringValue></value></processMetadataValues>
@@ -74,7 +74,7 @@
         <assignNullValuesIfNoRecordsFound>true</assignNullValuesIfNoRecordsFound>
         <connector><targetReference>Get_Quote</targetReference></connector>
         <filterLogic>and</filterLogic>
-        <filters><field>Id</field><operator>EqualTo</operator><value><elementReference>Loop_Groups.ReferenceEntityId</elementReference></value></filters>
+        <filters><field>Id</field><operator>EqualTo</operator><value><elementReference>Get_Schedule.ReferenceEntityId</elementReference></value></filters>
         <getFirstRecordOnly>true</getFirstRecordOnly><object>Order</object><storeOutputAutomatically>true</storeOutputAutomatically>
     </recordLookups>
     <recordLookups>
@@ -84,6 +84,14 @@
         <filterLogic>and</filterLogic>
         <filters><field>Id</field><operator>EqualTo</operator><value><elementReference>Get_Order.QuoteId</elementReference></value></filters>
         <getFirstRecordOnly>true</getFirstRecordOnly><object>Quote</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+    <recordLookups>
+        <name>Get_Schedule</name><label>Get a billing schedule of the group</label><locationX>0</locationX><locationY>0</locationY>
+        <assignNullValuesIfNoRecordsFound>true</assignNullValuesIfNoRecordsFound>
+        <connector><targetReference>Get_Order</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>BillingScheduleGroupId</field><operator>EqualTo</operator><value><elementReference>Loop_Groups.Id</elementReference></value></filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly><object>BillingSchedule</object><storeOutputAutomatically>true</storeOutputAutomatically>
     </recordLookups>
     <recordUpdates>
         <name>Update_Groups</name><label>Update groups</label><locationX>0</locationX><locationY>0</locationY>
