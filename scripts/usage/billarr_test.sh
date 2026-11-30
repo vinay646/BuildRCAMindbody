@@ -26,12 +26,17 @@ fixba() { # $1 billing account, $2 account
   CPA=$(q "SELECT Id FROM ContactPointAddress WHERE ParentId = '$2' LIMIT 1" | jq -r '.[0].Id // empty'); [ -z "$CPA" ] && CPA=$(mk ContactPointAddress "Name='Billing' ParentId=$2 AddressType=Billing Street='1 Main St' City='San Luis Obispo' State=California PostalCode=93401 Country='United States'")
   echo "FIX BA $1 contact=$C address=$CPA: $(sf data update record --sobject BillingAccount --record-id $1 --values "BillToContactId=$C PrimaryBillingAddressId=$CPA PaymentTermId=$PT" --target-org target --json 2>&1 | jq -c '{status, message}')"
 }
-echo "SETUP $(sf apex run --file scripts/usage/apex/billarr_setup.apex --target-org target --json 2>&1 | jq -r '.result.logs // .message' | grep -o 'BAR .*' | head -1)"
+echo "SETUP $(sf apex run --file scripts/usage/apex/billarr_setup.apex --target-org target --json 2>&1 | jq -r '.result.logs // .message' | grep 'USER_DEBUG' | grep -o 'BAR .*' | head -1)"
+ARR=$(q "SELECT Id FROM BillingArrangement WHERE Name = 'MB Split 60-40' LIMIT 1" | jq -r '.[0].Id')
+OLD=$(q "SELECT Id, DocumentNumber FROM Invoice WHERE DocumentNumber = 'DOC-000000006' AND Status = 'Draft'"); echo "OLD DRAFT $OLD"
+OID=$(echo "$OLD" | jq -r '.[0].Id // empty'); [ -n "$OID" ] && echo "DELETE OLD DRAFT $(sf data delete record --sobject Invoice --record-id $OID --target-org target --json 2>&1 | jq -c '{status, message}')"
+echo "SCHEDULE NOW $(q "SELECT Status, NextBillingDate, BilledAmount FROM BillingSchedule WHERE BillingScheduleGroupId = '$GID'")"
 # 5 invoice
 BS=$(q "SELECT Id FROM BillingSchedule WHERE BillingScheduleGroupId = '$GID'" | jq -c '[.[].Id]'); d=$(date -u +%Y-%m-%d)
 echo "GENERATE $(sf api request rest "$API/commerce/invoicing/invoices/collection/actions/generate" --method POST --body "{\"billingScheduleIds\":$BS,\"action\":\"Draft\",\"invoiceDate\":\"$d\",\"targetDate\":\"$d\"}" --target-org target 2>&1 | jq -c '.' | cut -c1-300)"
 for _ in 1 2 3 4 5 6 7 8; do sleep 15; INV=$(q "SELECT Id, DocumentNumber, Status, BillingAccount.Name, BillingArrangementId, BillingArrangementVerNumber, TotalAmount FROM Invoice WHERE BillingArrangementId = '$ARR'"); [ "$INV" != "[]" ] && break; done
 echo "INVOICES WITH ARRANGEMENT $INV"
+for i in $(echo "$INV" | jq -r '.[].Id'); do echo "LINES $i $(q "SELECT ChargeAmount, TaxAmount, BillingScheduleId FROM InvoiceLine WHERE InvoiceId = '$i'")"; done
 echo "ALL TODAY $(q "SELECT DocumentNumber, BillingAccount.Name, BillingArrangementId, TotalAmount, CreatedDate FROM Invoice WHERE CreatedDate = TODAY ORDER BY CreatedDate DESC LIMIT 5")"
 echo "SCHEDULES AFTER $(q "SELECT Status, TotalAmount, BillingAccountId FROM BillingSchedule WHERE BillingScheduleGroupId = '$GID'")"
 echo "ERRORS $(q "SELECT Id, ErrorCode, ErrorMessage FROM InvoiceBatchRun WHERE CreatedDate = TODAY LIMIT 3" ) $(q "SELECT Id, Status, ErrorMessage FROM BillingScheduleGroup WHERE Id = '$GID'")"
