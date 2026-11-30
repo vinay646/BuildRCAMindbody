@@ -2,10 +2,14 @@
 # CREATES test data in dev: tests the MR-158 payer flows. New Self-Pay parent + Parent-Pay location, order activated
 # (payer_exp.sh), then: arrangement set on the order's billing schedule groups, invoice goes to the parent;
 # location switched to Self-Pay clears it; switched back to Parent-Pay repoints it.
+CHILD=${CHILD:-001hm00000CCZzDAAX}
 API="/services/data/v$ORG_API"
 q() { sf data query --query "$1" --target-org target --json 2>/dev/null | jq -c '[.result.records[]? | del(.attributes)] | walk(if type=="object" then del(.attributes) else . end)'; }
+if [ -n "$CHILD" ]; then child=$CHILD; parent=$(q "SELECT ParentId FROM Account WHERE Id = '$child'" | jq -r '.[0].ParentId'); else
 OUT=$(./scripts/usage/payer_exp.sh 2>&1); echo "$OUT" | grep -v '^IDS'
-eval "$(echo "$OUT" | grep '^IDS' | sed 's/^IDS //')"; echo "parent=$parent child=$child order=$order"
+eval "$(echo "$OUT" | grep '^IDS' | sed 's/^IDS //')"; fi
+for _ in 1 2 3 4 5 6; do order=$(q "SELECT Id FROM Order WHERE AccountId = '$child' ORDER BY CreatedDate DESC LIMIT 1" | jq -r '.[0].Id // empty'); [ -n "$order" ] && break; sleep 15; done
+echo "parent=$parent child=$child order=$order $(q "SELECT OrderNumber, Status FROM Order WHERE Id = '$order'")"
 grp() { q "SELECT Id, BillingArrangement.Name, BillingArrangement.Status FROM BillingScheduleGroup WHERE ReferenceEntityId = '$order'"; }
 for _ in 1 2 3 4 5 6 7 8; do sleep 15; G=$(grp); echo "$G" | grep -q 'Bill to' && break; done
 echo "== FLOW 2 groups: $G"
