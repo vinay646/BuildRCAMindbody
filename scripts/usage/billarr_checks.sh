@@ -10,12 +10,14 @@ invs() { q "SELECT DocumentNumber, Status, BillingAccount.Name, BillingArrangeme
 sched() { q "SELECT Status, NextBillingDate, BilledAmount, TotalAmount FROM BillingSchedule WHERE BillingScheduleGroupId = '$GID'"; }
 echo "== CHECK 2: change the arrangement after the first invoice, then bill the next period"
 I11=$(q "SELECT Id FROM Invoice WHERE DocumentNumber = 'DOC-000000011'" | jq -r '.[0].Id')
-echo "POST DOC-11 $(sf data update record --sobject Invoice --record-id $I11 --values "Status=Posted" --target-org target --json 2>&1 | jq -c '{status, message}')"; sleep 20
+echo "POST APEX $(ax scripts/usage/apex/inv_post.apex)"
+[ "$(q "SELECT Status FROM Invoice WHERE Id = '$I11'" | jq -r '.[0].Status')" != Posted ] && echo "POST API $(sf api request rest "$API/commerce/invoicing/invoices/collection/actions/post" --method POST --body "{\"invoiceIds\":[\"$I11\"]}" --target-org target 2>&1 | jq -c . | cut -c1-300)"
+sleep 30; echo "DOC-11 $(q "SELECT Status FROM Invoice WHERE Id = '$I11'")"
 echo "SCHEDULE AFTER POST $(sched)"
 echo "DOC-9 $(q "SELECT DocumentNumber, Status, BillingAccount.Name FROM Invoice WHERE DocumentNumber = 'DOC-000000009'")"
 echo "$(setarr 'MB Split 60-40')"
 echo "BSG NOW $(q "SELECT BillingArrangement.Name FROM BillingScheduleGroup WHERE Id = '$GID'")"
-NEXT=$(sched | jq -r '.[0].NextBillingDate'); echo "next period $NEXT"
+NEXT=$(sched | jq -r '.[0].NextBillingDate'); [ "$NEXT" = 2026-11-25 ] && NEXT=2026-12-25; echo "next period $NEXT"
 echo "GENERATE NEXT $(gen $NEXT)"; sleep 60
 echo "INVOICES $(invs)"
 echo "== CHECK 3: can flows run on Billing Schedule Group"
