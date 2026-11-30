@@ -19,6 +19,14 @@ for a in $ACC $B; do
   echo "BILLING ACCOUNT $a -> $x"; eval "BA_$a=$x"
 done
 BAA=$(eval echo \$BA_$ACC); BAB=$(eval echo \$BA_$B)
+echo "BA FIELDS $(sf sobject describe --sobject BillingAccount --target-org target --json | jq -c '[.result.fields[] | select(.name|test("BillTo|Address|Payment")) | [.name,.type,(.referenceTo|join("/"))]]')"
+PT=$(q "SELECT Id FROM PaymentTerm WHERE IsActive = true LIMIT 1" | jq -r '.[0].Id // empty'); [ -z "$PT" ] && PT=$(q "SELECT Id FROM PaymentTerm LIMIT 1" | jq -r '.[0].Id // empty'); echo "PAYMENT TERM $PT"
+fixba() { # $1 billing account, $2 account
+  C=$(q "SELECT Id FROM Contact WHERE AccountId = '$2' LIMIT 1" | jq -r '.[0].Id // empty'); [ -z "$C" ] && C=$(mk Contact "LastName='Billing' FirstName='Split' AccountId=$2 Email=split.billing@example.com")
+  CPA=$(q "SELECT Id FROM ContactPointAddress WHERE ParentId = '$2' LIMIT 1" | jq -r '.[0].Id // empty'); [ -z "$CPA" ] && CPA=$(mk ContactPointAddress "Name='Billing' ParentId=$2 AddressType=Billing Street='1 Main St' City='San Luis Obispo' State=California PostalCode=93401 Country='United States'")
+  echo "FIX BA $1 contact=$C address=$CPA: $(sf data update record --sobject BillingAccount --record-id $1 --values "BillToContactId=$C PrimaryBillingAddressId=$CPA PaymentTermId=$PT" --target-org target --json 2>&1 | jq -c '{status, message}')"
+}
+fixba $BAA $ACC; fixba $BAB $B
 # 3 arrangement 60/40, then activate
 ARR=$(q "SELECT Id FROM BillingArrangement WHERE Name = 'MB Split 60-40' LIMIT 1" | jq -r '.[0].Id // empty'); [ -z "$ARR" ] && ARR=$(mk BillingArrangement "Name='MB Split 60-40' Status=Draft ShouldBillRemainderToAccount=true"); echo "ARR $ARR"
 echo "LINE A $(mk BillingArrangementLine "BillingArrangementId=$ARR AccountId=$ACC BillingAccountId=$BAA BillingPercentage=60")"
