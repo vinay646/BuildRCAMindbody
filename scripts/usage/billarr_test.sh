@@ -26,15 +26,7 @@ fixba() { # $1 billing account, $2 account
   CPA=$(q "SELECT Id FROM ContactPointAddress WHERE ParentId = '$2' LIMIT 1" | jq -r '.[0].Id // empty'); [ -z "$CPA" ] && CPA=$(mk ContactPointAddress "Name='Billing' ParentId=$2 AddressType=Billing Street='1 Main St' City='San Luis Obispo' State=California PostalCode=93401 Country='United States'")
   echo "FIX BA $1 contact=$C address=$CPA: $(sf data update record --sobject BillingAccount --record-id $1 --values "BillToContactId=$C PrimaryBillingAddressId=$CPA PaymentTermId=$PT" --target-org target --json 2>&1 | jq -c '{status, message}')"
 }
-fixba $BAA $ACC; fixba $BAB $B
-# 3 arrangement 60/40, then activate
-ARR=$(q "SELECT Id FROM BillingArrangement WHERE Name = 'MB Split 60-40' LIMIT 1" | jq -r '.[0].Id // empty'); [ -z "$ARR" ] && ARR=$(mk BillingArrangement "Name='MB Split 60-40' Status=Draft ShouldBillRemainderToAccount=true"); echo "ARR $ARR"
-echo "LINE A $(mk BillingArrangementLine "BillingArrangementId=$ARR AccountId=$ACC BillingAccountId=$BAA BillingPercentage=60")"
-echo "LINE B $(mk BillingArrangementLine "BillingArrangementId=$ARR AccountId=$B BillingAccountId=$BAB BillingPercentage=40")"
-echo "ACTIVATE $(sf data update record --sobject BillingArrangement --record-id $ARR --values "Status=Active" --target-org target --json 2>&1 | jq -c '{status, message}')"
-echo "ARR NOW $(q "SELECT Status, RemainderBillingPercentage, VersionNumber FROM BillingArrangement WHERE Id = '$ARR'")"
-# 4 on the billing schedule group
-echo "SET ON BSG $(sf data update record --sobject BillingScheduleGroup --record-id $GID --values "BillingArrangementId=$ARR" --target-org target --json 2>&1 | jq -c '{status, message}')"
+echo "SETUP $(sf apex run --file scripts/usage/apex/billarr_setup.apex --target-org target --json 2>&1 | jq -r '.result.logs // .message' | grep -o 'BAR .*' | head -1)"
 # 5 invoice
 BS=$(q "SELECT Id FROM BillingSchedule WHERE BillingScheduleGroupId = '$GID'" | jq -c '[.[].Id]'); d=$(date -u +%Y-%m-%d)
 echo "GENERATE $(sf api request rest "$API/commerce/invoicing/invoices/collection/actions/generate" --method POST --body "{\"billingScheduleIds\":$BS,\"action\":\"Draft\",\"invoiceDate\":\"$d\",\"targetDate\":\"$d\"}" --target-org target 2>&1 | jq -c '.' | cut -c1-300)"
