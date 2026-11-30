@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Read-only: QA approval build - flows, formula fields, groups, recent approval runs
 q() { sf data query --query "$1" --target-org target --json 2>&1 | jq -c 'if .status==0 then [.result.records[]? | del(.attributes)] | walk(if type=="object" then del(.attributes) else . end) else .message end'; }
-ALL=$(sf data query --query "SELECT ApiName, ProcessType, TriggerObjectOrEventLabel, IsActive, LastModifiedBy.Name, LastModifiedDate FROM FlowDefinitionView WHERE IsActive = true" --target-org target --json | jq -c '[.result.records[] | select((.ApiName|test("pprov";"i")) or (.ProcessType|test("Approv|Orchestr";"i"))) | [.ApiName, .ProcessType, .TriggerObjectOrEventLabel, .LastModifiedBy.Name, .LastModifiedDate[0:10]]]')
+ALL=$(sf data query --query "SELECT ApiName, ProcessType, TriggerObjectOrEventLabel, LastModifiedDate FROM FlowDefinitionView WHERE IsActive = true" --target-org target --json | jq -c '[.result.records[] | select((.ApiName|test("pprov";"i")) or (.ProcessType|test("Approv|Orchestr";"i"))) | [.ApiName, .ProcessType, .TriggerObjectOrEventLabel, .LastModifiedDate[0:10]]]')
 echo "FLOWS $ALL"
-echo "SUBMISSION FIELDS $(sf sobject describe --sobject ApprovalSubmission --target-org target --json | jq -c '[.result.fields[].name]')"
+echo "ORCH OF LAST SUBMISSIONS $(q "SELECT Status, RelatedRecordId, FlowOrchestrationInstance.FlowOrchestration.DeveloperName, CreatedDate FROM ApprovalSubmission ORDER BY CreatedDate DESC LIMIT 4")"
+# $(sf sobject describe --sobject ApprovalSubmission --target-org target --json | jq -c '[.result.fields[].name]')"
 for o in Quote QuoteLineItem; do
   echo "$o FIELDS $(sf sobject describe --sobject $o --target-org target --json | jq -c '[.result.fields[] | select(.name|test("Approv|MB_|Floor|Discount|Limit|Enterprise|Combined";"i")) | select(.custom) | [.name, .type, (.calculatedFormula // "" | gsub("\\s+";" ") | .[0:260])]]')"
 done
