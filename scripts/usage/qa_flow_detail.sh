@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Read-only: prints the logic of named flows (FLOWS env, space separated)
-mkdir -p qfd
+mkdir -p qfd; cd "${ROOT:-.}"
 for f in ${FLOWS:-Sync_Quote_Term_to_Quote_Line_Items Sync_Quote_Line_Item_ARR_MRR_to_Quote}; do
   sf project retrieve start --metadata "Flow:$f" --target-org target --output-dir qfd --json > /dev/null 2>&1
   x=$(find qfd -name "$f.flow-meta.xml" | head -1); echo "===== $f"
