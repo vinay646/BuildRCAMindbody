@@ -1,9 +1,17 @@
 #!/usr/bin/env bash
-# Read-only: statement template versions, mapper link, tokens; latest statement files
+# Read-only: v5 statement template tokens, Apex Dynamics payer, latest statement PDF text
 q() { sf data query --query "$1" --target-org target --json 2>&1 | jq -c 'if .status==0 then [.result.records[]? | del(.attributes)] else .message end'; }
-echo "VERSIONS $(q "SELECT Id, VersionNumber, IsActive, ExtractOmniDataTransformName, MapperOmniDataTransformName, TokenMappingMethodType, LastModifiedDate FROM DocumentTemplate WHERE Name = 'DefaultAccStmtTemplate' ORDER BY VersionNumber" | jq -c '[.[] | [.Id, .VersionNumber, .IsActive, .ExtractOmniDataTransformName, .MapperOmniDataTransformName, .TokenMappingMethodType, .LastModifiedDate[11:16]]]')"
-A=$(q "SELECT Id FROM DocumentTemplate WHERE Name = 'DefaultAccStmtTemplate' AND IsActive = true" | jq -r '.[0].Id')
-echo "ACTIVE TOKENS $(sf data query --query "SELECT Name, TokenPath FROM DocumentTemplateToken WHERE DocumentTemplateId = '$A'" --target-org target --json | jq -r '[.result.records[] | select(.TokenPath | test("Header|^$") or (.Name|test("ayer"))) | "\(.TokenPath): \(.Name)"] | join(" | ")')"
-echo "MAPPER $(q "SELECT Name, IsActive FROM OmniDataTransform WHERE Name = 'MBAccountStatement'") $(q "SELECT InputFieldName, FilterValue, OutputFieldName FROM OmniDataTransformItem WHERE OmniDataTransformation.Name = 'MBAccountStatement'" | jq -c '[.[] | [.InputFieldName, .FilterValue, .OutputFieldName]]')"
-echo "STATEMENTS $(q "SELECT Title, CreatedDate FROM ContentVersion WHERE Title LIKE '%Statement%' AND FileExtension = 'pdf' ORDER BY CreatedDate DESC LIMIT 3" | jq -c '[.[] | [.Title, .CreatedDate[11:16]]]')"
-echo "SOA JOBS $(q "SELECT Status, Response, CreatedDate FROM AsyncOperationTracker WHERE JobType = 'StatementOfAccountGeneration' ORDER BY CreatedDate DESC LIMIT 2" | cut -c1-600)"
+echo "V5 TOKENS $(sf data query --query "SELECT Name, TokenPath FROM DocumentTemplateToken WHERE DocumentTemplateId = '2dti800000075kXAAQ'" --target-org target --json | jq -r '[.result.records[] | "\(.TokenPath): \(.Name)"] | join(" | ")')"
+echo "V5 FILE $(q "SELECT ContentDocument.Title, ContentDocument.LatestPublishedVersionId FROM DocumentTemplateContentDoc WHERE DocumentTemplateId = '2dti800000075kXAAQ'")"
+echo "APEX $(q "SELECT Id, Name, Payer__c, Resolved_Payer_Name__c FROM Account WHERE Name = 'Apex Dynamics'")"
+ORG=$(sf org display --target-org target --json); TOK=$(echo "$ORG" | jq -r .result.accessToken); URL=$(echo "$ORG" | jq -r .result.instanceUrl)
+CV=$(q "SELECT Id FROM ContentVersion WHERE Title LIKE 'Apex Dynamics_Statement%' ORDER BY CreatedDate DESC LIMIT 1" | jq -r '.[0].Id')
+curl -s -H "Authorization: Bearer $TOK" "$URL/services/data/v$ORG_API/sobjects/ContentVersion/$CV/VersionData" -o s.pdf
+echo "PDF $(python3 -c "
+import re,zlib
+d=open('s.pdf','rb').read(); out=[]
+for m in re.finditer(rb'stream\r?\n(.*?)\r?\nendstream',d,re.S):
+    try: t=zlib.decompress(m.group(1))
+    except Exception: continue
+    out+= [x.decode('latin1') for x in re.findall(rb'\(((?:[^()\\\\]|\\\\.)*)\)\s*Tj',t)]
+print(' '.join(out)[:900])")"
