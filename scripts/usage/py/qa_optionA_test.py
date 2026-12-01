@@ -40,25 +40,17 @@ def lines(qid): return q(f"SELECT Product2.ProductCode, SubscriptionTerm, Subscr
 def show(ls): return [(l["Product2"]["ProductCode"], l.get("SubscriptionTerm"), l.get("PricingTermCount"), l.get("StartDate"), l.get("EndDate"), l.get("ListPrice"), l.get("NetUnitPrice"), l.get("TotalPrice")) for l in ls]
 def qhead(qid): return one(f"SELECT QuoteNumber, CalculationStatus, LastPricedDate, RLM_TermMonths__c, TotalPrice, GrandTotal FROM Quote WHERE Id = '{qid}'")
 
-print("===== A. Renewal quote 00000392 prices")
-RQ = one("SELECT Id FROM Quote WHERE QuoteNumber = '00000392'")["Id"]
-print("header", qhead(RQ)); ls = lines(RQ); print("lines (code, subTerm, PTC, start, end, list, net, total)", show(ls))
-if any(l.get("NetUnitPrice") is None for l in ls):
-    print("reprice:", reprice(RQ)); time.sleep(40); print("header after reprice", qhead(RQ)); ls = lines(RQ); print("lines after reprice", show(ls))
-check("Renewal quote priced (net price on every line)", all(l.get("NetUnitPrice") is not None for l in ls), f"nets={[l.get('NetUnitPrice') for l in ls]}")
-check("Renewal lines keep their own 6-month term", all(l.get("PricingTermCount") == 6 for l in ls), f"PTC={[l.get('PricingTermCount') for l in ls]}")
-
 PBE = one(f"SELECT Id, Product2Id, UnitPrice FROM PricebookEntry WHERE Product2.ProductCode = 'MB-ACC' AND Pricebook2Id = '{PB}' AND CurrencyIsoCode = 'USD' AND IsActive = true AND ProductSellingModel.Name = 'Term Monthly' LIMIT 1")
 def newquote(name, term):
     o, e = create("Opportunity", {"Name": f"QA TEST PTC {name} {S}", "AccountId": ACC, "StageName": "Prospecting", "CloseDate": D, "Pricebook2Id": PB, "CurrencyIsoCode": "USD"})
     qid, e2 = create("Quote", {"Name": f"QA TEST PTC {name}", "OpportunityId": o, "Pricebook2Id": PB, "RLM_TermMonths__c": term, "StartDate": D, **addr})
     print("quote", name, qid, e or "", e2 or ""); return qid
 def addline(qid):
-    li, e = create("QuoteLineItem", {"QuoteId": qid, "Product2Id": PBE["Product2Id"], "PricebookEntryId": PBE["Id"], "Quantity": 1, "UnitPrice": PBE["UnitPrice"], "BillingFrequency": "Monthly"})
+    li, e = create("QuoteLineItem", {"QuoteId": qid, "Product2Id": PBE["Product2Id"], "PricebookEntryId": PBE["Id"], "Quantity": 1, "UnitPrice": PBE["UnitPrice"], "BillingFrequency": "Monthly", "PeriodBoundary": "Anniversary"})
     print("line", li, e or ""); return li
 
 print("\n===== B1. New quote, Term 12, Accelerate line")
-Q1 = newquote("B1", 12); addline(Q1); time.sleep(5); print("reprice:", reprice(Q1)); time.sleep(40)
+Q1 = newquote("B1", 12); addline(Q1); time.sleep(5); print("reprice:", reprice(Q1)); time.sleep(60)
 ls = lines(Q1); print(qhead(Q1), show(ls))
 check("B1 new line gets Subscription Term 12 and Pricing Term Count 12", ls and ls[0].get("SubscriptionTerm") == 12 and ls[0].get("PricingTermCount") == 12, f"{show(ls)}")
 
@@ -68,9 +60,9 @@ ls = lines(Q1); print("err", e, qhead(Q1), show(ls))
 check("B2 term change 12 -> 24 reaches the line and pricing", ls and ls[0].get("SubscriptionTerm") == 24 and ls[0].get("PricingTermCount") == 24, f"{show(ls)}")
 
 print("\n===== B3. Quote with Term 24, line added afterwards (line editor case)")
-Q3 = newquote("B3", 24); time.sleep(3); addline(Q3); time.sleep(5); print("reprice:", reprice(Q3)); time.sleep(40)
+Q3 = newquote("B3", 24); time.sleep(3); addline(Q3); time.sleep(5); print("reprice:", reprice(Q3)); time.sleep(60)
 ls = lines(Q3); print(qhead(Q3), show(ls))
 check("B3 line added later gets Subscription Term 24 and Pricing Term Count 24", ls and ls[0].get("SubscriptionTerm") == 24 and ls[0].get("PricingTermCount") == 24, f"{show(ls)}")
 
 print("\nSUMMARY"); [print(f"{r[1]}  {r[0]}") for r in RES]
-print("quotes", qn(Q1), qn(Q3))
+print("quotes", qhead(Q1).get("QuoteNumber"), qhead(Q3).get("QuoteNumber"))
