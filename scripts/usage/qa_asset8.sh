@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
-# Read-only: Accelerate assets with quantity 8 and their renewal fields
+# Read-only: renewal fields on the bundle assets of the Accelerate x 8 assets
 q() { sf data query --query "$1" --target-org target --json 2>&1 | jq -c '[.result.records[]? | del(.attributes)] | walk(if type=="object" then del(.attributes) else . end)'; }
-echo "ASSETS $(q "SELECT Id, Name, Account.Name, CurrentQuantity, LifecycleStartDate, LifecycleEndDate, RenewalTerm, RenewalTermUnit, UnitPriceUplift, LastModifiedDate FROM Asset WHERE Product2.ProductCode = 'MB-ACC' AND CurrentQuantity = 8")"
+for acc in "Cloud Distributors" "SFS Test Region Account"; do
+echo "$acc $(q "SELECT Name, CurrentQuantity, LifecycleStartDate, RenewalTerm, RenewalTermUnit FROM Asset WHERE Account.Name = '$acc' AND CurrentQuantity = 8 ORDER BY LifecycleStartDate, Name" | jq -c '[.[] | [.Name[0:22], .LifecycleStartDate[0:10], .RenewalTerm, .RenewalTermUnit]]')"
+done
