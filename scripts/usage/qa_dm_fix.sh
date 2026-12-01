@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CHANGES QA: MBAccountStatement payer output path -> accountStatementHeader:ResolvedPayerName
+# CHANGES QA: MBAccountStatement payer row gets a fixed default "MAPPER-TEST" (diagnostic)
 ID=$(sf data query --query "SELECT Id FROM OmniDataTransformItem WHERE OmniDataTransformation.Name = 'MBAccountStatement' AND InputFieldName = 'Account:Resolved_Payer_Name__c'" --target-org target --json | jq -r '.result.records[0].Id')
-echo "UPDATE $(sf data update record --sobject OmniDataTransformItem --record-id $ID --values "OutputFieldName='accountStatementHeader:ResolvedPayerName'" --target-org target --json 2>&1 | jq -c '{status, message}')"
-echo "NOW $(sf data query --query "SELECT InputFieldName, OutputFieldName FROM OmniDataTransformItem WHERE OmniDataTransformation.Name = 'MBAccountStatement'" --target-org target --json | jq -c '[.result.records[] | [.InputFieldName, .OutputFieldName]]')"
+echo "FIELDS $(sf sobject describe --sobject OmniDataTransformItem --target-org target --json | jq -c '[.result.fields[] | select(.name|test("Default|Formula";"i")) | .name]')"
+echo "UPDATE $(sf data update record --sobject OmniDataTransformItem --record-id $ID --values "DefaultValue='MAPPER-TEST'" --target-org target --json 2>&1 | jq -c '{status, message}')"
