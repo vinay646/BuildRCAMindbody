@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Read-only: compare the Accelerate and Ultimate Pick-a-Spot bundle components field by field
-F=$(sf sobject describe --sobject ProductRelatedComponent --target-org target --json | jq -r '[.result.fields[] | select(.type!="address" and .type!="location") | .name] | join(",")')
-sf data query --query "SELECT $F FROM ProductRelatedComponent WHERE Id IN ('0dSi80000001JK1EAM','0dSi80000001JLeEAM')" --target-org target --json | jq -c '.result.records[] | del(.attributes)' | python3 -c "
-import sys,json
-a,b=[json.loads(l) for l in sys.stdin]
-for k in a:
-    if a[k]!=b[k] and k not in ('Id','Name','CreatedDate','LastModifiedDate','SystemModstamp','LastViewedDate','LastReferencedDate'): print('DIFF',k,'ACC=',a[k],'ULT=',b[k])"
+# Read-only: Ultimate bundle components with their group Id and the group's details
+sf data query --query "SELECT ChildProduct.ProductCode, ProductComponentGroupId, ProductComponentGroup.Name, ProductComponentGroup.ParentGroupId, CreatedDate FROM ProductRelatedComponent WHERE ParentProduct.ProductCode = 'MB-ULT' ORDER BY ProductComponentGroupId" --target-org target --json | jq -r '.result.records[] | "ULT \(.ChildProduct.ProductCode) \(.ProductComponentGroupId) \(.ProductComponentGroup.Name) parent=\(.ProductComponentGroup.ParentGroupId) \(.CreatedDate[0:10])"'
+sf data query --query "SELECT Id, Name, ParentGroupId, ParentProduct.ProductCode FROM ProductComponentGroup WHERE ParentProduct.ProductCode = 'MB-ULT'" --target-org target --json | jq -r '.result.records[] | "GROUP \(.Id) \(.Name) parent=\(.ParentGroupId)"'
