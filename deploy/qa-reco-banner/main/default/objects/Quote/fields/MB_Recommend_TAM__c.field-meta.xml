@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>MB_Recommend_TAM__c</fullName>
-    <defaultValue>false</defaultValue>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
     <description>True while the hierarchy has 10 or more locations and the quote has no Technical Account Management line. Shows the TAM banner.</description>
     <formula>AND(Location_count__c &gt;= 10, MB_TAM_Lines__c = 0)</formula>
     <label>Recommend TAM</label>
