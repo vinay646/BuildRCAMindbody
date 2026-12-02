@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Read-only: recommendation flags on recent quotes
+sf data query --query "SELECT QuoteNumber, Location_count__c, Prior_system__c, MB_TAM_Lines__c, MB_DCV_Lines__c, MB_Plan_Lines__c, MB_Recommend_TAM__c, MB_Recommend_DCV__c, MB_Recommend_ENT__c FROM Quote WHERE Location_count__c >= 10 OR (Prior_system__c != null AND Prior_system__c != 'None') ORDER BY CreatedDate DESC LIMIT 6" --target-org target --json | jq -r '.result.records[] | "FLAG \(.QuoteNumber) loc=\(.Location_count__c) prior=\(.Prior_system__c) tam=\(.MB_TAM_Lines__c) dcv=\(.MB_DCV_Lines__c) plans=\(.MB_Plan_Lines__c) | TAM=\(.MB_Recommend_TAM__c) DCV=\(.MB_Recommend_DCV__c) ENT=\(.MB_Recommend_ENT__c)"'
