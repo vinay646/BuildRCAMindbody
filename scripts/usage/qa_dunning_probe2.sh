@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Read-only: existing collection plans, reasons, retry rules and the collection flow logic
+sf data query -q "SELECT Name, Account.Name, Status, UsageType, Duedate, DaysPastDue, TotalInvoiceBalance, OverdueRiskIndicator, CollectionPlanReason.Name, CreatedBy.Name, CreatedDate FROM CollectionPlan" --target-org target 2>&1 | tail -12
+sf data query -q "SELECT Name, Code, IsActive FROM CollectionPlanReason" --target-org target 2>&1 | tail -7
+sf data query -q "SELECT Name, Status, IsDefaultRuleSet, DefaultRetryIntervalType, DefaultMaximumRetryCount, DefaultIntervalUnit, DefaultIntervalValue, CanUseAltrnPaymentMethod FROM PaymentRetryRuleSet" --target-org target 2>&1 | tail -3
+sf data query -q "SELECT PaymentGatewayErrorCategory, PaymentGatewayErrorCode, RetryIntervalType, MaximumRetryCount, IntervalUnit, IntervalValue FROM PaymentRetryRule" --target-org target 2>&1 | tail -8
+sf data query -q "SELECT Name, Status FROM FulfillmentWorkspace" --target-org target 2>&1 | tail -5
+sf sobject describe -s CollectionPlan --target-org target --json | jq -r '.result.fields[] | select(.name=="Status" or .name=="CollectionPlanSegment" or .name=="InteractionOutcome") | "\(.name): \([.picklistValues[].value]|join("/"))"'
+sf data query --use-tooling-api --query "SELECT Metadata FROM Flow WHERE Definition.DeveloperName = 'RLM_Create_Case_for_Collection' AND Status = 'Active'" --target-org target --json | jq -c '.result.records[0].Metadata | {start: (.start|{object,recordTriggerType,triggerType,filters:[.filters[]?|[.field,.operator,(.value.stringValue//.value.booleanValue)]]}), lookups:[.recordLookups[]?|{object,filters:[.filters[]?|[.field,(.value.elementReference//.value.stringValue)]]}], creates:[.recordCreates[]?|{object,fields:[.inputAssignments[]?|[.field,(.value.elementReference//.value.stringValue)]]}], updates:[.recordUpdates[]?|{object,fields:[.inputAssignments[]?|[.field,(.value.elementReference//.value.stringValue)]]}], actions:[.actionCalls[]?.actionName]}' | cut -c1-2500
+sf data query -q "SELECT Name, Status FROM Case WHERE CreatedDate = LAST_N_DAYS:60 AND Subject LIKE '%ollect%' LIMIT 5" --target-org target 2>&1 | tail -5
