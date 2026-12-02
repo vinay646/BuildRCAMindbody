@@ -42,10 +42,10 @@ def reprice(qid):
     return one(f"SELECT CalculationStatus FROM Quote WHERE Id = '{qid}'").get("CalculationStatus")
 def deal(name, approve=True, present=True, final_reprice=True):
     o, e = create("Opportunity", {"Name": f"QA TEST MR-120 {name} {S}", "AccountId": ACC, "StageName": "Prospecting", "CloseDate": D, "Pricebook2Id": PB, "CurrencyIsoCode": "USD"})
-    rec = {"Name": f"QA TEST MR-120 {name}", "OpportunityId": o, "Pricebook2Id": PB, "RLM_TermMonths__c": 36, "StartDate": D, "Billing_Frequency__c": "Annual", "BillToContactId": CON, **addr}
+    rec = {"Name": f"QA TEST MR-120 {name}", "OpportunityId": o, "Pricebook2Id": PB, "RLM_TermMonths__c": 36, "StartDate": D, "Billing_Frequency__c": "Monthly", "BillToContactId": CON, **addr}
     if CPA: rec.update({"Primary_Bill_To_Address__c": CPA, "Primary_Ship_To_Address__c": CPA})
     qid, e2 = create("Quote", rec)
-    li, e3 = create("QuoteLineItem", {"QuoteId": qid, "Product2Id": PBE["Product2Id"], "PricebookEntryId": PBE["Id"], "Quantity": 2, "UnitPrice": PBE["UnitPrice"], "BillingFrequency": "Annual", "PeriodBoundary": "Anniversary"})
+    li, e3 = create("QuoteLineItem", {"QuoteId": qid, "Product2Id": PBE["Product2Id"], "PricebookEntryId": PBE["Id"], "Quantity": 2, "UnitPrice": PBE["UnitPrice"], "BillingFrequency": "Monthly", "PeriodBoundary": "Anniversary"})
     print(name, "opp", o, e or "", "quote", qid, e2 or "", "line", li, e3 or "", "priced:", reprice(qid))
     update("Quote", qid, {"Status": "In Review"}); time.sleep(15)
     if approve: update("Quote", qid, {"RLM_Approval_Status__c": "Approved", "Status": "Approved"}); time.sleep(5)
@@ -109,5 +109,15 @@ print("calc status before win:", one(f"SELECT CalculationStatus FROM Quote WHERE
 e = update("Opportunity", o7, {"StageName": "Closed Won"}); time.sleep(30)
 print("T7 result", opp(o7), "save error", e, "orders", len(orders(o7)))
 
+print("\n===== Invoice for the T3 order")
+od = orders(o3)
+if od:
+    acc = od[0]["AccountId"]; bs = [x["Id"] for x in q(f"SELECT Id FROM BillingSchedule WHERE ReferenceEntityId = '{od[0]['Id']}'")]
+    print("billing schedules", len(bs))
+    if bs:
+        r = rest("POST", "/commerce/invoicing/invoices/collection/actions/generate", {"billingScheduleIds": bs, "action": "Draft", "invoiceDate": D, "targetDate": D}); print("generate", str(r)[:300]); time.sleep(60)
+        inv = q(f"SELECT DocumentNumber, Status, TotalAmount, BillingAccount.Name FROM Invoice WHERE Id IN (SELECT InvoiceId FROM InvoiceLine WHERE BillingSchedule.ReferenceEntityId = '{od[0]['Id']}')")
+        check("E2E invoice created from the order", len(inv) > 0, f"invoices={inv}")
+    else: check("E2E billing schedules created for the order", False, "none")
 print("\nSUMMARY"); [print(f"{r[1]}  {r[0]}") for r in RES]
 print("quotes", [one(f"SELECT QuoteNumber FROM Quote WHERE Id = '{x}'").get("QuoteNumber") for x in (q1, q2, q3, q5, q7)])
