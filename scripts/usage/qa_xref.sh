@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Read-only: price books of the failing renewal quote lines, their quote and the linked opportunity
+# Read-only: price book on renewal quotes, their lines and their opportunities
 q() { sf data query --query "$1" --target-org target --json 2>&1 | jq -c 'if .status==0 then [.result.records[]? | del(.attributes)] | walk(if type=="object" then del(.attributes) else . end) else .message end'; }
-echo "LINES $(q "SELECT Id, Quote.QuoteNumber, Quote.OriginalActionType, Quote.Pricebook2.Name, Quote.Opportunity.Name, Quote.Opportunity.Pricebook2.Name, PricebookEntry.Pricebook2.Name, Product2.ProductCode FROM QuoteLineItem WHERE Id IN ('0QLi8000000CJa1GAG','0QLi8000000CJZxGAO')")"
-QID=$(q "SELECT QuoteId FROM QuoteLineItem WHERE Id = '0QLi8000000CJa1GAG'" | jq -r '.[0].QuoteId')
-echo "QUOTE $(q "SELECT QuoteNumber, OpportunityId, Pricebook2Id, Opportunity.Pricebook2Id, IsSyncing, Opportunity.SyncedQuoteId, CreatedBy.Name, CreatedDate FROM Quote WHERE Id = '$QID'")"
+for n in 00000471 00000435 00000395; do
+echo "Q $n $(q "SELECT Pricebook2.Name, Opportunity.Pricebook2.Name, CurrencyIsoCode, Opportunity.CurrencyIsoCode FROM Quote WHERE QuoteNumber = '$n'") LINES $(q "SELECT PricebookEntry.Pricebook2.Name, COUNT(Id) n FROM QuoteLineItem WHERE Quote.QuoteNumber = '$n' GROUP BY PricebookEntry.Pricebook2.Name")"
+done
