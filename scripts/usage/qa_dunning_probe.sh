@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
-# Read-only: dunning / collections objects, fields and setup present in the org
-sf sobject list --sobject all --target-org target --json | jq -r '.result[]' | grep -iE 'dunn|collect|retry|delinq|overdue|paymentschedul|writeoff|PaymentRun|Suspen' | tr '\n' ' '; echo
-for o in Account Invoice BillingAccount; do echo "== $o"; sf sobject describe -s $o --target-org target --json | jq -r '.result.fields[] | select(.name|test("unn|ollect|elinq|verdue|Balance|Status|Retry|Suspend|PaymentMethod";"i")) | "\(.name) [\(.type)] \(.label)"' | tr '\n' ';'; echo; done
-sf data query -q "SELECT DeveloperName, ProcessType FROM FlowDefinitionView WHERE IsActive = true AND (DeveloperName LIKE '%unn%' OR DeveloperName LIKE '%ollect%' OR DeveloperName LIKE '%verdue%' OR DeveloperName LIKE '%elinq%' OR DeveloperName LIKE '%Retry%')" --target-org target 2>&1 | tail -8
-sf data query -q "SELECT Status, COUNT(Id) n, SUM(Balance) bal FROM Invoice GROUP BY Status" --target-org target 2>&1 | tail -6
-sf data query -q "SELECT COUNT(Id) FROM Invoice WHERE DueDate < TODAY AND Balance > 0 AND Status = 'Posted'" --target-org target 2>&1 | tail -3
+# Read-only: dunning / collections object fields, records, permission sets and templates
+for o in CollectionPlan CollectionPlanItem CollectionPlanReason PaymentRetryRuleSet PaymentRetryRule; do
+ echo "== $o"; sf sobject describe -s $o --target-org target --json | jq -r '.result.fields[] | select(.custom|not) | select(.name|test("^(Id|IsDeleted|CreatedDate|CreatedById|LastModifiedDate|LastModifiedById|SystemModstamp|LastViewedDate|LastReferencedDate|OwnerId)$")|not) | "\(.name)[\(.type)\(if .type=="picklist" then ":"+([.picklistValues[].value]|join("/")) else "" end)\(if .referenceTo|length>0 then "->"+(.referenceTo|join("/")) else "" end)]"' | tr '\n' ' '; echo
+ sf data query -q "SELECT COUNT() FROM $o" --target-org target --json | jq -r '"records: \(.result.totalSize)"'
+done
+echo "== permission sets"; sf data query -q "SELECT Name FROM PermissionSet WHERE Name LIKE '%ollect%' OR Name LIKE '%unning%' OR Name LIKE '%PaymentRetry%' OR Label LIKE '%Collection%' OR Label LIKE '%Dunning%'" --target-org target --json | jq -r '[.result.records[].Name]|join(", ")'
+echo "== perm set licenses"; sf data query -q "SELECT DeveloperName FROM PermissionSetLicense WHERE DeveloperName LIKE '%ollect%' OR DeveloperName LIKE '%unning%' OR DeveloperName LIKE '%Billing%'" --target-org target --json | jq -r '[.result.records[].DeveloperName]|join(", ")'
+echo "== flows/orchestrations"; sf data query --use-tooling-api -q "SELECT DeveloperName, ActiveVersionId FROM FlowDefinition WHERE DeveloperName LIKE '%unn%' OR DeveloperName LIKE '%ollect%' OR DeveloperName LIKE '%verdue%' OR DeveloperName LIKE '%Retry%'" --target-org target --json | jq -r '.result.records[] | "\(.DeveloperName) active=\(.ActiveVersionId != null)"'
+echo "== email templates"; sf data query -q "SELECT DeveloperName FROM EmailTemplate WHERE DeveloperName LIKE '%unn%' OR DeveloperName LIKE '%ollect%' OR DeveloperName LIKE '%verdue%' OR DeveloperName LIKE '%eminder%'" --target-org target --json | jq -r '[.result.records[].DeveloperName]|join(", ")'
+echo "== omni/fulfillment"; for o in FulfillmentWorkspace RiskProfile PartyRiskProfile; do sf data query -q "SELECT COUNT() FROM $o" --target-org target --json | jq -r --arg o $o '"\($o): \(.result.totalSize // .message)"'; done
+echo "== overdue"; sf data query -q "SELECT COUNT(Id) n, SUM(Balance) b FROM Invoice WHERE Status = 'Posted' AND Balance > 0" --target-org target --json | jq -c '.result.records'
+sf data query -q "SELECT Id, DocumentNumber, DueDate, Balance, DaysInvoiceOverdue, BillingAccountId FROM Invoice WHERE Status = 'Posted' AND Balance > 0 LIMIT 5" --target-org target 2>&1 | tail -7
