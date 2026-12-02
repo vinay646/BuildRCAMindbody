@@ -16,7 +16,12 @@ def create(o, rec): r = rest("POST", f"/sobjects/{o}", rec); return (r.get("id")
 def update(o, i, rec): r = rest("PATCH", f"/sobjects/{o}/{i}", rec); return None if not r else str(r)[:250]
 def check(t, ok, d): RES.append((t, ok)); print(f"{t}: {'PASS' if ok else 'FAIL'} - {d}", flush=True)
 
-acc = one("SELECT Id, Name, Root_Account__c, Region__c FROM Account WHERE Name = 'SFS Test Region Account'")
+cand = q("SELECT Contract.AccountId aid FROM AssetContractRelationship WHERE Contract.Status = 'Activated' AND Contract.StartDate <= TODAY AND Contract.EndDate >= TODAY AND Asset.Product2.ProductCode IN ('MB-ACC','MB-STR','MB-ULT') GROUP BY Contract.AccountId LIMIT 20")
+acc = {}
+for c in cand:
+    a = one(f"SELECT Id, Name, Root_Account__c, Region__c FROM Account WHERE Id = '{c['aid']}'")
+    if one(f"SELECT Id FROM Opportunity WHERE AccountId = '{a['Id']}' AND Pricebook2Id != null LIMIT 1"): acc = a; break
+print("candidates", len(cand))
 root = acc.get("Root_Account__c") or acc["Id"]
 ids = [root] + [a["Id"] for a in q(f"SELECT Id FROM Account WHERE Root_Account__c = '{root}'")]
 idl = ",".join(f"'{i}'" for i in ids)
@@ -43,7 +48,7 @@ check("T4 synced quote follows the opportunity count", c1 == s.get("Location_cou
 update("Quote", q1, {"Name": "QA TEST LOC synced (saved)"}); time.sleep(10)
 s2 = one(f"SELECT Location_count__c FROM Opportunity WHERE Id = '{o}'")
 check("T5 saving the synced quote keeps the opportunity count", s2.get("Location_count__c") == s.get("Location_count__c"), f"opp before={s.get('Location_count__c')} after quote save={s2.get('Location_count__c')} (synced quote count {c1})")
-a = one(f"SELECT Id, Name FROM Asset WHERE AccountId IN ({idl}) AND Product2.ProductCode IN ('MB-ACC','MB-STR','MB-ULT') LIMIT 1")
+a = one(f"SELECT Id, Name FROM Asset WHERE AccountId IN ({idl}) AND Product2.ProductCode IN ('MB-ACC','MB-STR','MB-ULT') LIMIT 1") or one(f"SELECT Id, Name FROM Asset WHERE AccountId IN ({idl}) LIMIT 1")
 update("Opportunity", o, {"Location_count__c": 3}); time.sleep(3)
 e = update("Asset", a["Id"], {"Description": f"QA loc test {D}"}); time.sleep(25)
 s3 = one(f"SELECT Location_count__c, Recal__c FROM Opportunity WHERE Id = '{o}'")
