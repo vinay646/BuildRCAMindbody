@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Read-only: active version of the renewal sync flow (creates/updates) and sync state of the latest renewal / amendment quotes
+sf data query --use-tooling-api --query "SELECT Id, VersionNumber, Status, LastModifiedDate, Metadata FROM Flow WHERE Definition.DeveloperName = 'Sync_Amendment_and_Renewal_Quotes_with_Opportunities' AND Status = 'Active'" --target-org target --json > f.json
+jq -r '.result.records[0] | "FLOW v\(.VersionNumber) \(.Status) \(.LastModifiedDate)"' f.json
+jq -c '.result.records[0].Metadata | {creates: [.recordCreates[]? | {name, synced: ([.inputAssignments[]? | select(.field=="SyncedQuoteId")] | length)}], updates: [.recordUpdates[]? | {name, object, filters: [.filters[]? | [.field, (.value.elementReference // .value.stringValue)]], fields: [.inputAssignments[]? | [.field, (.value.elementReference // .value.stringValue)]], next: .connector.targetReference}]}' f.json
+echo "QUOTES $(sf data query --query "SELECT QuoteNumber, OriginalActionType, Opportunity.Name, IsSyncing, CreatedDate FROM Quote WHERE OriginalActionType IN ('Renew','Amend') ORDER BY CreatedDate DESC LIMIT 5" --target-org target --json | jq -c '[.result.records[] | [.QuoteNumber, .OriginalActionType, .Opportunity.Name, .IsSyncing, .CreatedDate[0:16]]]')"
