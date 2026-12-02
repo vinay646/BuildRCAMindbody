@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MB_Recommend_ENT__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>True while the hierarchy has 25 or more locations and the quote has Starter, Accelerate or Ultimate. Shows the Enterprise banner.</description>
+    <formula>AND(Location_count__c &gt;= 25, MB_Plan_Lines__c &gt; 0)</formula>
+    <label>Recommend Enterprise</label>
+    <type>Checkbox</type>
+</CustomField>

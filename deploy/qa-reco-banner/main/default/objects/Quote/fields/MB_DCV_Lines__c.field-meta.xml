@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MB_DCV_Lines__c</fullName>
+    <description>Number of Custom Data Conversion lines on the quote (recommendation banner).</description>
+    <label>Data Conversion Lines</label>
+    <summaryFilterItems>
+        <field>QuoteLineItem.Product2Id</field>
+        <operation>equals</operation>
+        <value>01ti8000001gKL7AAM</value>
+    </summaryFilterItems>
+    <summaryForeignKey>QuoteLineItem.QuoteId</summaryForeignKey>
+    <summaryOperation>count</summaryOperation>
+    <type>Summary</type>
+</CustomField>

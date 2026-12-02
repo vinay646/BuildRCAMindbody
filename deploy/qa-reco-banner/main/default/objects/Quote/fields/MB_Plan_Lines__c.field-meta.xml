@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MB_Plan_Lines__c</fullName>
+    <description>Number of Starter, Accelerate or Ultimate lines on the quote (Enterprise recommendation banner).</description>
+    <label>Starter/Accelerate/Ultimate Lines</label>
+    <summaryFilterItems>
+        <field>QuoteLineItem.Product2Id</field>
+        <operation>equals</operation>
+        <value>01ti8000001c7fqAAA, 01ti8000001c8YfAAI, 01ti8000001c989AAA</value>
+    </summaryFilterItems>
+    <summaryForeignKey>QuoteLineItem.QuoteId</summaryForeignKey>
+    <summaryOperation>count</summaryOperation>
+    <type>Summary</type>
+</CustomField>
