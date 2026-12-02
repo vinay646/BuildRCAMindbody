@@ -117,7 +117,6 @@ type Ultimate : LineItem {
     relation ult_advancedreportingfeature : AdvancedReportingFeature[0..9999];
     relation ult_promocodesfeature : PromoCodesFeature[0..9999];
     relation ult_emailandsmsmarketingfeature : EmailAndSmsMarketingFeature[0..9999];
-    relation ult_leadmanagementdashboardfeature : LeadManagementDashboardFeature[0..9999];
     relation ult_aiconcierge : AiConcierge[0..9999];
     // Ultimate Add-Ons
     relation ult_brandedapp : BrandedApp[0..9999];
