@@ -114,7 +114,6 @@ type Ultimate : LineItem {
     relation ult_mindbodyapplistingfeature : MindbodyAppListingFeature[0..9999];
     relation ult_posandonlinepaymentsfeature : PosAndOnlinePaymentsFeature[0..9999];
     relation ult_brandedwebwidgetsfeature : BrandedWebWidgetsFeature[0..9999];
-    relation ult_resourcemanagementpickaspotfeature : ResourceManagementPickASpotFeature[0..9999];
     relation ult_advancedreportingfeature : AdvancedReportingFeature[0..9999];
     relation ult_promocodesfeature : PromoCodesFeature[0..9999];
     relation ult_emailandsmsmarketingfeature : EmailAndSmsMarketingFeature[0..9999];
