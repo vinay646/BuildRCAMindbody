@@ -43,4 +43,8 @@ import os
 for name in [r for r in os.environ.get('FX_REMOVE_MAPS', '').split(',') if r]:
     for m in list(nm.findall(n('contextAttributeMappings'))):
         if m.findtext(n('contextAttribute')) == name: nm.remove(m); print('mapping removed:', name)
+for name in [r for r in os.environ.get('FX_REMOVE_ATTRS', '').split(',') if r]:
+    for nd in (st, it):
+        for a in list(nd.findall(n('contextAttributes'))):
+            if a.findtext(n('title')) == name: nd.remove(a); print('attribute removed:', name)
 tree.write(path, xml_declaration=True, encoding='UTF-8')
