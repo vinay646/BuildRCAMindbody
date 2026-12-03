@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
-    <fullName>MB_FX_Source_USD_Price__c</fullName>
-    <description>USD list price this entry was converted from.</description>
-    <label>FX Source USD Price</label>
-    <precision>18</precision><scale>2</scale><required>false</required>
-    <type>Number</type>
-</CustomField>

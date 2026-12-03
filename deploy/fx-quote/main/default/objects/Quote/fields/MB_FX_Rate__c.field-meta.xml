@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MB_FX_Rate__c</fullName>
+    <description>Exchange rate used to price this quote from the USD price book: 1 USD = this many units of the quote currency. Filled from Setup &gt; Manage Currencies when the quote is created or its currency changes; can be edited. USD quotes use 1.</description>
+    <inlineHelpText>1 USD = this many units of the quote currency. Prices are USD list price x this rate. Change it and reprice to use another rate.</inlineHelpText>
+    <label>Exchange Rate (1 USD =)</label>
+    <precision>12</precision>
+    <scale>6</scale>
+    <required>false</required>
+    <type>Number</type>
+</CustomField>
