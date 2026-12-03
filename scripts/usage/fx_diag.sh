@@ -23,8 +23,9 @@ run() { echo "######## $1"; R=$PWD; ( cd $T; rm -rf p; sf project generate --nam
   sf api request rest "$API/connect/core-pricing/sync/syncData" --target-org target >/dev/null 2>&1 ); sleep 15; }
 export FX_USD_BOOK=$(sf data query -q "SELECT Id FROM Pricebook2 WHERE Name = 'North America & Asia (USD)'" --target-org target --json | jq -r ".result.records[0].Id")
 export FX_DT_ID=$(sf data query -q "SELECT Id FROM DecisionTable WHERE DeveloperName = 'MB_USD_Price_Book_Entries'" --target-org target --json | jq -r '.result.records[0].Id')
+sf data query -q "SELECT DeveloperName, Status, LastSyncDate FROM DecisionTable WHERE DeveloperName = 'MB_USD_Price_Book_Entries'" --target-org target 2>&1 | grep MB_
+sf api request rest "$API/actions/standard/refreshDecisionTable" --method POST --body '{"inputs":[{"DecisionTableApiName":"MB_USD_Price_Book_Entries"}]}' --target-org target | jq -c '.[0].outputValues'; sleep 60
+sf data query -q "SELECT DeveloperName, Status, LastSyncDate FROM DecisionTable WHERE DeveloperName = 'MB_USD_Price_Book_Entries'" --target-org target 2>&1 | grep MB_
 run "revert" fx_pp_revert.py
-FX_ONLY=conv FX_FILTER_TAG=Product FX_NO_RATE=1 FX_FORMULA='MbFxRate * 1000' run "V8 rate value" fx_pp_patch.py; echo "V8 (expect 751.31): $(chk)"
-run "revert" fx_pp_revert.py
-FX_STD_DT=1 FX_CUR_LITERAL=1 FX_FILTER_TAG=Product FX_NO_RATE=1 FX_FORMULA='MbFxUsdPrice + 1000' run "V7 std table + USD literal" fx_pp_patch.py; echo "V7 (expect 1499): $(chk)"
+FX_FILTER_TAG=Product FX_NO_RATE=1 FX_FORMULA='MbFxUsdPrice + 1000' run "V6b own USD table (no currency column)" fx_pp_patch.py; echo "V6b (expect 1499): $(chk)"
 run "revert" fx_pp_revert.py; echo "final (no FX steps): $(chk)"
