@@ -7,11 +7,11 @@ import sys, os
 import xml.etree.ElementTree as ET
 NS = 'http://soap.sforce.com/2006/04/metadata'; ET.register_namespace('', NS); n = lambda t: f'{{{NS}}}{t}'
 HEADER = {'MbFxRate': ('number', 'MB_FX_Rate__c'), 'MbUsdPriceBook': ('string', 'MB_FX_Source_Pricebook_Id__c'), 'MbUsdCurrency': ('string', 'MB_FX_Source_Currency__c')}
-ITEM = {'MbFxUsdListPrice': 'number'}
+ITEM = {'MbFxUsdPrice': 'number'}
 path = sys.argv[1]; tree = ET.parse(path); root = tree.getroot()
 ver = next(v for v in root.findall(n('contextDefinitionVersions')) if v.findtext(n('isActive')) == 'true')
 def node(title): return next(x for x in ver.iter(n('contextNodes')) if x.findtext(n('title')) == title)
-def add_attr(nd, name, dtype, ftype='input'):
+def add_attr(nd, name, dtype, ftype='input', transient='false'):
     for a in nd.findall(n('contextAttributes')):
         if a.findtext(n('title')) == name:
             if a.findtext(n('fieldType')) != ftype: a.find(n('fieldType')).text = ftype; print('attribute fieldType set:', name, ftype)
@@ -20,13 +20,13 @@ def add_attr(nd, name, dtype, ftype='input'):
     a = ET.Element(n('contextAttributes'))
     tg = ET.SubElement(a, n('contextTags')); ET.SubElement(tg, n('title')).text = name
     for k, v in (('customMappingAllowed', 'false'), ('dataType', dtype), ('fieldType', ftype), ('key', 'false'),
-                 ('localizationDisabled', 'false'), ('title', name), ('transient', 'false'), ('value', 'false')):
+                 ('localizationDisabled', 'false'), ('title', name), ('transient', transient), ('value', 'false')):
         ET.SubElement(a, n(k)).text = v
     idx = max(i for i, c in enumerate(list(nd)) if c.tag == n('contextAttributes')) + 1
     nd.insert(idx, a); print('attribute added:', nd.findtext(n('title')), name, dtype)
 st = node('SalesTransaction'); it = node('SalesTransactionItem')
 for name, (dt, f) in HEADER.items(): add_attr(st, name, dt)
-for name, dt in ITEM.items(): add_attr(it, name, dt, 'inputoutput')
+for name, dt in ITEM.items(): add_attr(it, name, dt, 'inputoutput', 'true')
 qm = next(m for m in ver.findall(n('contextMappings')) if m.findtext(n('title')) == 'QuoteEntitiesMapping')
 nm = next(x for x in qm.findall(n('contextNodeMappings')) if x.findtext(n('contextNode')) == 'SalesTransaction')
 mapped = {x.findtext(n('contextAttribute')) for x in nm.findall(n('contextAttributeMappings'))}

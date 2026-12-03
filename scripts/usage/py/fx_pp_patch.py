@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Adds quote exchange-rate conversion to the ACTIVE RLM_DefaultPricingProcedure version (in place), right after
 "Get base prices from price book":
-  - Get USD list price: same price book lookup, from the quote's USD source price book in USD -> MbFxUsdListPrice
-  - Mindbody currency conversion: lines with a USD price and a quote Exchange Rate get ListPrice = ROUND(MbFxUsdListPrice x MbFxRate, 2)
+  - Get USD list price: same price book lookup, from the quote's USD source price book in USD -> MbFxUsdPrice
+  - Mindbody currency conversion: lines with a USD price and a quote Exchange Rate get ListPrice = ROUND(MbFxUsdPrice x MbFxRate, 2)
 Usage: fx_pp_patch.py <retrieved file> <out file>"""
 import sys, re, os
 src, out = sys.argv[1], sys.argv[2]
@@ -26,7 +26,7 @@ usd = lp.replace('<name>Getbasepricesfrompricebook</name>', '<name>MindbodyFxUsd
 usd = usd.replace('<label>Get base prices from price book</label>', '<label>Mindbody FX – get USD list price</label>')
 usd = re.sub(r'<name>Pricebook2Id</name><output>false</output><type>Parameter</type><value>[^<]*', '<name>Pricebook2Id</name><output>false</output><type>Literal</type><value>' + os.environ['FX_USD_BOOK'], usd)
 usd = re.sub(r'(<name>HideWaterfall</name><output>false</output><type>Literal</type><value>)[^<]*', r'\1true', usd)
-usd = re.sub(r'(<name>ListPrice</name><output>true</output><type>Parameter</type><value>)ListPrice', r'\1MbFxUsdListPrice', usd)
+usd = re.sub(r'(<name>ListPrice</name><output>true</output><type>Parameter</type><value>)ListPrice', r'\1MbFxUsdPrice', usd)
 import os
 DTID = os.environ['FX_DT_ID']
 STD = os.environ.get('FX_STD_DT') == '1'
@@ -35,7 +35,7 @@ if not STD: usd = re.sub(r'(<name>LookUpId</name><output>false</output><type>Lit
 if not STD: usd = re.sub(r'(<name>LookUpApiName</name><output>false</output><type>Literal</type><value>)[^<]*', r'\1MB_USD_Price_Book_Entries', usd)
 if not STD: usd = re.sub(r'(<name>ListPriceField</name><output>false</output><type>Parameter</type><value>)[^<]*', r'\1Constant_UnitPrice_MB_USD_Price_Book_Entries_LP', usd)
 usd = re.sub(r'<sequenceNumber>\d+</sequenceNumber>(\s*<shouldExpos)', f'<sequenceNumber>{seq + 1}</sequenceNumber>\\1', usd, count=1)
-assert os.environ['FX_USD_BOOK'] in usd and 'MbFxUsdListPrice' in usd and (STD or 'MB_USD_Price_Book_Entries' in usd), 'lookup copy failed'
+assert os.environ['FX_USD_BOOK'] in usd and 'MbFxUsdPrice' in usd and (STD or 'MB_USD_Price_Book_Entries' in usd), 'lookup copy failed'
 FL = ('<shouldExposExecPathMsgOnly>true</shouldExposExecPathMsgOnly><shouldExposeConditionDetails>false</shouldExposeConditionDetails>'
       '<shouldShowExplExternally>false</shouldShowExplExternally>')
 def P(nm, t, val, o=False): return f"<parameters><input>{'false' if o else 'true'}</input><name>{nm}</name><output>{'true' if o else 'false'}</output><type>{t}</type><value>{val}</value></parameters>"
@@ -43,13 +43,13 @@ G = 'MindbodyFxConversion'
 conv = (f"<steps><hasNestedExplainability>false</hasNestedExplainability><label>Mindbody FX – convert USD list price to quote currency</label><name>{G}</name>"
   f"<resultIncluded>false</resultIncluded><sequenceNumber>{seq + 2}</sequenceNumber>{FL}<stepType>ListGroup</stepType></steps>"
   + (f"<steps><advancedCondition><conditionLogic>1</conditionLogic>" if os.environ.get("FX_NO_RATE") else f"<steps><advancedCondition><conditionLogic>1 AND 2 AND 3</conditionLogic>")
-  + f"<criteria><operator>IsNotNull</operator><sequenceNumber>1</sequenceNumber><sourceFieldName>MbFxUsdListPrice</sourceFieldName></criteria>"
+  + f"<criteria><operator>IsNotNull</operator><sequenceNumber>1</sequenceNumber><sourceFieldName>MbFxUsdPrice</sourceFieldName></criteria>"
   + ("" if os.environ.get("FX_NO_RATE") else "<criteria><operator>IsNotNull</operator><sequenceNumber>2</sequenceNumber><sourceFieldName>MbFxRate</sourceFieldName></criteria>"
   "<criteria><operator>GreaterThan</operator><sequenceNumber>3</sequenceNumber><sourceFieldName>MbFxRate</sourceFieldName><value>0</value><valueType>Literal</valueType></criteria>") +
   f"</advancedCondition><hasNestedExplainability>false</hasNestedExplainability><label>Filter lines with a USD price and a quote exchange rate</label>"
   f"<name>{G}Filter</name><parentStep>{G}</parentStep><resultIncluded>false</resultIncluded><sequenceNumber>1</sequenceNumber>{FL}<stepType>AdvancedListFilter</stepType></steps>"
   f"<steps><actionType>FormulaBasedPricing</actionType><customElement>"
-  + P('formula-section-0-input', 'Formula', os.environ.get('FX_FORMULA', 'ROUND(MbFxUsdListPrice * MbFxRate, 2)')) + P('formulaSectionCount', 'Literal', '1')
+  + P('formula-section-0-input', 'Formula', os.environ.get('FX_FORMULA', 'ROUND(MbFxUsdPrice * MbFxRate, 2)')) + P('formulaSectionCount', 'Literal', '1')
   + P('HideWaterfall', 'Literal', 'false') + P('sectionCount', 'Literal', '0') + P('selectedFunction', 'Literal', 'Get') + P('IsRealTime', 'Literal', 'false')
   + P('formula-section-0-output', 'Parameter', 'ListPrice', True) + P('Output Variable', 'Parameter', 'ListPrice', True)
   + f"</customElement><description>Formula Based Pricing</description><hasNestedExplainability>false</hasNestedExplainability>"
