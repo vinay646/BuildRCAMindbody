@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Adds quote exchange-rate conversion to the ACTIVE RLM_DefaultPricingProcedure version (in place), right after
+"Get base prices from price book":
+  - Get USD list price: same price book lookup, from the quote's USD source price book in USD -> MbUsdListPrice
+  - Mindbody currency conversion: lines with a USD price and a quote Exchange Rate get ListPrice = ROUND(MbUsdListPrice x MbFxRate, 2)
+Usage: fx_pp_patch.py <retrieved file> <out file>"""
+import sys, re
+src, out = sys.argv[1], sys.argv[2]
+x = open(src).read()
+vers = re.findall(r'<versions>.*?</versions>', x, re.S)
+act = [v for v in vers if '<status>Active</status>' in v][0]
+n = re.search(r'<versionNumber>(\d+)</versionNumber>', act).group(1)
+assert 'MindbodyFxUsdListPrice' not in act, 'already applied'
+blocks = re.findall(r'<steps>(?:(?!<steps>).)*?</steps>', act, re.S)
+lp = next(b for b in blocks if '<name>Getbasepricesfrompricebook</name>' in b)
+seq = int(re.search(r'<sequenceNumber>(\d+)</sequenceNumber>\s*<shouldExpos', lp).group(1))
+def shift(mm):
+    b = mm.group(0)
+    if '<parentStep>' in b: return b
+    m = re.search(r'<sequenceNumber>(\d+)</sequenceNumber>(\s*<shouldExpos)', b)
+    if not m or int(m.group(1)) <= seq: return b
+    return b[:m.start()] + f'<sequenceNumber>{int(m.group(1)) + 2}</sequenceNumber>' + m.group(2) + b[m.end():]
+v = re.sub(r'<steps>(?:(?!<steps>).)*?</steps>', shift, act, flags=re.S)
+# 1. USD list price lookup = copy of the price book step
+usd = lp.replace('<name>Getbasepricesfrompricebook</name>', '<name>MindbodyFxUsdListPrice</name>')
+usd = usd.replace('<label>Get base prices from price book</label>', '<label>Mindbody FX – get USD list price</label>')
+usd = re.sub(r'(<name>Pricebook2Id</name><output>false</output><type>Parameter</type><value>)[^<]*', r'\1MbUsdPriceBook', usd)
+usd = re.sub(r'(<name>HideWaterfall</name><output>false</output><type>Literal</type><value>)[^<]*', r'\1true', usd)
+usd = re.sub(r'(<name>ListPrice</name><output>true</output><type>Parameter</type><value>)ListPrice', r'\1MbUsdListPrice', usd)
+cur = '<parameters><input>true</input><name>CurrencyIsoCode</name><output>false</output><type>Parameter</type><value>MbUsdCurrency</value></parameters>'
+usd = usd.replace('<parameters><input>true</input><name>Pricebook2Id</name>', cur + '<parameters><input>true</input><name>Pricebook2Id</name>', 1)
+usd = re.sub(r'<sequenceNumber>\d+</sequenceNumber>(\s*<shouldExpos)', f'<sequenceNumber>{seq + 1}</sequenceNumber>\\1', usd, count=1)
+assert 'MbUsdPriceBook' in usd and 'MbUsdListPrice' in usd and 'MbUsdCurrency' in usd, 'lookup copy failed'
+FL = ('<shouldExposExecPathMsgOnly>true</shouldExposExecPathMsgOnly><shouldExposeConditionDetails>false</shouldExposeConditionDetails>'
+      '<shouldShowExplExternally>false</shouldShowExplExternally>')
+def P(nm, t, val, o=False): return f"<parameters><input>{'false' if o else 'true'}</input><name>{nm}</name><output>{'true' if o else 'false'}</output><type>{t}</type><value>{val}</value></parameters>"
+G = 'MindbodyFxConversion'
+conv = (f"<steps><hasNestedExplainability>false</hasNestedExplainability><label>Mindbody FX – convert USD list price to quote currency</label><name>{G}</name>"
+  f"<resultIncluded>false</resultIncluded><sequenceNumber>{seq + 2}</sequenceNumber>{FL}<stepType>ListGroup</stepType></steps>"
+  f"<steps><advancedCondition><conditionLogic>1 AND 2 AND 3</conditionLogic>"
+  f"<criteria><operator>IsNotNull</operator><sequenceNumber>1</sequenceNumber><sourceFieldName>MbUsdListPrice</sourceFieldName></criteria>"
+  f"<criteria><operator>IsNotNull</operator><sequenceNumber>2</sequenceNumber><sourceFieldName>MbFxRate</sourceFieldName></criteria>"
+  f"<criteria><operator>GreaterThan</operator><sequenceNumber>3</sequenceNumber><sourceFieldName>MbFxRate</sourceFieldName><value>0</value><valueType>Literal</valueType></criteria>"
+  f"</advancedCondition><hasNestedExplainability>false</hasNestedExplainability><label>Filter lines with a USD price and a quote exchange rate</label>"
+  f"<name>{G}Filter</name><parentStep>{G}</parentStep><resultIncluded>false</resultIncluded><sequenceNumber>1</sequenceNumber>{FL}<stepType>AdvancedListFilter</stepType></steps>"
+  f"<steps><actionType>FormulaBasedPricing</actionType><customElement>"
+  + P('formula-section-0-input', 'Formula', 'ROUND(MbUsdListPrice * MbFxRate, 2)') + P('formulaSectionCount', 'Literal', '1')
+  + P('HideWaterfall', 'Literal', 'false') + P('sectionCount', 'Literal', '0') + P('selectedFunction', 'Literal', 'Get') + P('IsRealTime', 'Literal', 'false')
+  + P('formula-section-0-output', 'Parameter', 'ListPrice', True) + P('Output Variable', 'Parameter', 'ListPrice', True)
+  + f"</customElement><description>Formula Based Pricing</description><hasNestedExplainability>false</hasNestedExplainability>"
+  f"<label>List price = USD list price x quote exchange rate</label><name>{G}Formula</name><parentStep>{G}</parentStep>"
+  f"<resultIncluded>false</resultIncluded><sequenceNumber>2</sequenceNumber>{FL}<stepType>BusinessKnowledgeModel</stepType></steps>")
+i = v.index(lp) + len(lp) if lp in v else None
+assert i, 'price book step moved'
+v = v[:i] + usd + conv + v[i:]
+first = x.index(vers[0]); last = x.rindex(vers[-1]) + len(vers[-1])
+open(out, 'w').write(x[:first] + v + x[last:])
+print('PATCHED active version', n, 'after step seq', seq)
