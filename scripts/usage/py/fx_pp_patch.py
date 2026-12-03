@@ -4,7 +4,7 @@
   - Get USD list price: same price book lookup, from the quote's USD source price book in USD -> MbFxUsdListPrice
   - Mindbody currency conversion: lines with a USD price and a quote Exchange Rate get ListPrice = ROUND(MbFxUsdListPrice x MbFxRate, 2)
 Usage: fx_pp_patch.py <retrieved file> <out file>"""
-import sys, re
+import sys, re, os
 src, out = sys.argv[1], sys.argv[2]
 x = re.sub(r'>\s+<', '><', open(src).read())
 vers = re.findall(r'<versions>.*?</versions>', x, re.S)
@@ -24,7 +24,7 @@ v = re.sub(r'<steps>(?:(?!<steps>).)*?</steps>', shift, act, flags=re.S)
 # 1. USD list price lookup = copy of the price book step
 usd = lp.replace('<name>Getbasepricesfrompricebook</name>', '<name>MindbodyFxUsdListPrice</name>')
 usd = usd.replace('<label>Get base prices from price book</label>', '<label>Mindbody FX – get USD list price</label>')
-usd = re.sub(r'(<name>Pricebook2Id</name><output>false</output><type>Parameter</type><value>)[^<]*', r'\1MbUsdPriceBook', usd)
+usd = re.sub(r'<name>Pricebook2Id</name><output>false</output><type>Parameter</type><value>[^<]*', '<name>Pricebook2Id</name><output>false</output><type>Literal</type><value>' + os.environ['FX_USD_BOOK'], usd)
 usd = re.sub(r'(<name>HideWaterfall</name><output>false</output><type>Literal</type><value>)[^<]*', r'\1true', usd)
 usd = re.sub(r'(<name>ListPrice</name><output>true</output><type>Parameter</type><value>)ListPrice', r'\1MbFxUsdListPrice', usd)
 import os
@@ -34,7 +34,7 @@ usd = re.sub(r'(<name>LookUpId</name><output>false</output><type>Literal</type><
 usd = re.sub(r'(<name>LookUpApiName</name><output>false</output><type>Literal</type><value>)[^<]*', r'\1MB_USD_Price_Book_Entries', usd)
 usd = re.sub(r'(<name>ListPriceField</name><output>false</output><type>Parameter</type><value>)[^<]*', r'\1Constant_UnitPrice_MB_USD_Price_Book_Entries_LP', usd)
 usd = re.sub(r'<sequenceNumber>\d+</sequenceNumber>(\s*<shouldExpos)', f'<sequenceNumber>{seq + 1}</sequenceNumber>\\1', usd, count=1)
-assert 'MbUsdPriceBook' in usd and 'MbFxUsdListPrice' in usd and 'MB_USD_Price_Book_Entries' in usd, 'lookup copy failed'
+assert os.environ['FX_USD_BOOK'] in usd and 'MbFxUsdListPrice' in usd and 'MB_USD_Price_Book_Entries' in usd, 'lookup copy failed'
 FL = ('<shouldExposExecPathMsgOnly>true</shouldExposExecPathMsgOnly><shouldExposeConditionDetails>false</shouldExposeConditionDetails>'
       '<shouldShowExplExternally>false</shouldShowExplExternally>')
 def P(nm, t, val, o=False): return f"<parameters><input>{'false' if o else 'true'}</input><name>{nm}</name><output>{'true' if o else 'false'}</output><type>{t}</type><value>{val}</value></parameters>"
