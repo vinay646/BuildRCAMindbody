@@ -5,12 +5,12 @@ Q=$(sf data query -q "SELECT Id FROM Quote WHERE QuoteNumber = '00000414'" --tar
 chk() { sf api request rest "$API/connect/rev/sales-transaction/actions/place" --method POST --body "{\"pricingPref\":\"Force\",\"catalogRatesPref\":\"Skip\",\"configurationPref\":{\"configurationMethod\":\"Skip\"},\"taxPref\":\"Skip\",\"graph\":{\"graphId\":\"d\",\"records\":[{\"referenceId\":\"q\",\"record\":{\"attributes\":{\"type\":\"Quote\",\"method\":\"PATCH\",\"id\":\"$Q\"},\"Description\":\"diag $RANDOM\"}}]}}" --target-org target 2>&1 | jq -c '{isSuccess}'; sleep 8
   sf data query -q "SELECT ListPrice, UnitPrice, NetUnitPrice FROM QuoteLineItem WHERE QuoteId = '$Q'" --target-org target --json | jq -c '[.result.records[] | del(.attributes)]'; }
 echo "current (full FX steps live): $(chk)"
-./scripts/usage/fx_pp_apply.sh >/dev/null 2>&1; echo
+: 
 T=$(mktemp -d)
-run() { echo "######## $1"; ( cd $T; rm -rf p; sf project generate --name p >/dev/null 2>&1; cd p
+run() { echo "######## $1"; R=$PWD; ( cd $T; rm -rf p; sf project generate --name p >/dev/null 2>&1; cd p
   sf project retrieve start --metadata "ExpressionSetDefinition:RLM_DefaultPricingProcedure" --target-org target --json >/dev/null 2>&1
   F=$(find . -name 'RLM_DefaultPricingProcedure.expressionSetDefinition-meta.xml' | head -1); mkdir -p d/expressionSetDefinition
-  python3 "$OLDPWD/scripts/usage/py/$2" "$F" d/expressionSetDefinition/RLM_DefaultPricingProcedure.expressionSetDefinition-meta.xml
+  python3 "$R/scripts/usage/py/$2" "$F" d/expressionSetDefinition/RLM_DefaultPricingProcedure.expressionSetDefinition-meta.xml
   VID=$(sf data query -q "SELECT Id FROM ExpressionSetVersion WHERE ExpressionSet.ApiName = 'RLM_DefaultPricingProcedure' AND IsActive = true" --target-org target --json | jq -r '.result.records[0].Id')
   sf data update record --sobject ExpressionSetVersion --record-id $VID --values 'IsActive=false' --target-org target --json >/dev/null
   sf project deploy start --source-dir d --target-org target --wait 30 --json | jq -c '{s: .result.status, e: [.result.details.componentFailures? | if type=="array" then .[] else . end | select(.!=null) | .problem]}'
