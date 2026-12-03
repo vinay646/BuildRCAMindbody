@@ -19,9 +19,9 @@ run() { echo "######## $1"; R=$PWD; ( cd $T; rm -rf p; sf project generate --nam
 export FX_USD_BOOK=$(sf data query -q "SELECT Id FROM Pricebook2 WHERE Name = 'North America & Asia (USD)'" --target-org target --json | jq -r ".result.records[0].Id")
 export FX_DT_ID=$(sf data query -q "SELECT Id FROM DecisionTable WHERE DeveloperName = 'MB_USD_Price_Book_Entries'" --target-org target --json | jq -r '.result.records[0].Id')
 run "revert" fx_pp_revert.py
-FX_ONLY=conv FX_FILTER_TAG=MbFxRate FX_NO_RATE=1 FX_FORMULA='ROUND(ListPrice * MbFxRate, 2)' run "V1 rate only" fx_pp_patch.py; echo "V1 (expect 429 x 0.751313 = 322.31): $(chk)"
+FX_ONLY=conv FX_FILTER_TAG=Product FX_NO_RATE=1 FX_FORMULA='123' run "V4 constant 123, filter Product" fx_pp_patch.py; echo "V4 (expect 123): $(chk)"
 run "revert" fx_pp_revert.py
-FX_NO_RATE=1 FX_FORMULA='MbFxUsdPrice' run "V2 USD lookup only" fx_pp_patch.py; echo "V2 (expect 499): $(chk)"
+FX_ONLY=conv FX_FILTER_TAG=Product FX_NO_RATE=1 FX_FORMULA='ROUND(ListPrice * MbFxRate, 2)' run "V5 rate, filter Product" fx_pp_patch.py; echo "V5 (expect 322.31): $(chk)"
 run "revert" fx_pp_revert.py
-FX_STD_DT=1 FX_NO_RATE=1 FX_FORMULA='MbFxUsdPrice' run "V3 USD lookup with standard table" fx_pp_patch.py; echo "V3 (std table, expect 499 or none): $(chk)"
+FX_FILTER_TAG=Product FX_NO_RATE=1 FX_FORMULA='MbFxUsdPrice + 1000' run "V6 USD lookup, filter Product" fx_pp_patch.py; echo "V6 (expect 1499): $(chk)"
 run "revert" fx_pp_revert.py; echo "final (no FX steps): $(chk)"
