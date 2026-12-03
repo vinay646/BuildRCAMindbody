@@ -42,14 +42,14 @@ def P(nm, t, val, o=False): return f"<parameters><input>{'false' if o else 'true
 G = 'MindbodyFxConversion'
 conv = (f"<steps><hasNestedExplainability>false</hasNestedExplainability><label>Mindbody FX – convert USD list price to quote currency</label><name>{G}</name>"
   f"<resultIncluded>false</resultIncluded><sequenceNumber>{seq + 2}</sequenceNumber>{FL}<stepType>ListGroup</stepType></steps>"
-  f"<steps><advancedCondition><conditionLogic>1 AND 2 AND 3</conditionLogic>"
+  (f"<steps><advancedCondition><conditionLogic>1</conditionLogic>" if os.environ.get("FX_NO_RATE") else f"<steps><advancedCondition><conditionLogic>1 AND 2 AND 3</conditionLogic>")
   f"<criteria><operator>IsNotNull</operator><sequenceNumber>1</sequenceNumber><sourceFieldName>MbFxUsdListPrice</sourceFieldName></criteria>"
-  f"<criteria><operator>IsNotNull</operator><sequenceNumber>2</sequenceNumber><sourceFieldName>MbFxRate</sourceFieldName></criteria>"
-  f"<criteria><operator>GreaterThan</operator><sequenceNumber>3</sequenceNumber><sourceFieldName>MbFxRate</sourceFieldName><value>0</value><valueType>Literal</valueType></criteria>"
+  + ("" if os.environ.get("FX_NO_RATE") else "<criteria><operator>IsNotNull</operator><sequenceNumber>2</sequenceNumber><sourceFieldName>MbFxRate</sourceFieldName></criteria>"
+  "<criteria><operator>GreaterThan</operator><sequenceNumber>3</sequenceNumber><sourceFieldName>MbFxRate</sourceFieldName><value>0</value><valueType>Literal</valueType></criteria>") +
   f"</advancedCondition><hasNestedExplainability>false</hasNestedExplainability><label>Filter lines with a USD price and a quote exchange rate</label>"
   f"<name>{G}Filter</name><parentStep>{G}</parentStep><resultIncluded>false</resultIncluded><sequenceNumber>1</sequenceNumber>{FL}<stepType>AdvancedListFilter</stepType></steps>"
   f"<steps><actionType>FormulaBasedPricing</actionType><customElement>"
-  + P('formula-section-0-input', 'Formula', 'ROUND(MbFxUsdListPrice * MbFxRate, 2)') + P('formulaSectionCount', 'Literal', '1')
+  + P('formula-section-0-input', 'Formula', os.environ.get('FX_FORMULA', 'ROUND(MbFxUsdListPrice * MbFxRate, 2)')) + P('formulaSectionCount', 'Literal', '1')
   + P('HideWaterfall', 'Literal', 'false') + P('sectionCount', 'Literal', '0') + P('selectedFunction', 'Literal', 'Get') + P('IsRealTime', 'Literal', 'false')
   + P('formula-section-0-output', 'Parameter', 'ListPrice', True) + P('Output Variable', 'Parameter', 'ListPrice', True)
   + f"</customElement><description>Formula Based Pricing</description><hasNestedExplainability>false</hasNestedExplainability>"
