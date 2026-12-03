@@ -3,7 +3,7 @@
   SalesTransaction: MbFxRate (number) <- Quote.MB_FX_Rate__c, MbUsdPriceBook (string) <- Quote.MB_FX_Source_Pricebook_Id__c,
                     MbUsdCurrency (string) <- Quote.MB_FX_Source_Currency__c
   SalesTransactionItem: MbFxUsdListPrice (number, input/output), no mapping (filled by pricing)."""
-import sys
+import sys, os
 import xml.etree.ElementTree as ET
 NS = 'http://soap.sforce.com/2006/04/metadata'; ET.register_namespace('', NS); n = lambda t: f'{{{NS}}}{t}'
 HEADER = {'MbFxRate': ('number', 'MB_FX_Rate__c'), 'MbUsdPriceBook': ('string', 'MB_FX_Source_Pricebook_Id__c'), 'MbUsdCurrency': ('string', 'MB_FX_Source_Currency__c')}
@@ -31,6 +31,7 @@ qm = next(m for m in ver.findall(n('contextMappings')) if m.findtext(n('title'))
 nm = next(x for x in qm.findall(n('contextNodeMappings')) if x.findtext(n('contextNode')) == 'SalesTransaction')
 mapped = {x.findtext(n('contextAttribute')) for x in nm.findall(n('contextAttributeMappings'))}
 for name, (dt, field) in HEADER.items():
+    if name in os.environ.get('FX_REMOVE_MAPS', ''): continue
     if name in mapped: print('mapping exists:', name); continue
     m = ET.Element(n('contextAttributeMappings'))
     h = ET.SubElement(m, n('contextAttrHydrationDetails'))
@@ -38,4 +39,8 @@ for name, (dt, field) in HEADER.items():
     ET.SubElement(m, n('contextAttribute')).text = name; ET.SubElement(m, n('contextInputAttributeName')).text = field
     idx = max(i for i, c in enumerate(list(nm)) if c.tag == n('contextAttributeMappings')) + 1
     nm.insert(idx, m); print('mapping added:', name, '<- Quote.' + field)
+import os
+for name in [r for r in os.environ.get('FX_REMOVE_MAPS', '').split(',') if r]:
+    for m in list(nm.findall(n('contextAttributeMappings'))):
+        if m.findtext(n('contextAttribute')) == name: nm.remove(m); print('mapping removed:', name)
 tree.write(path, xml_declaration=True, encoding='UTF-8')
