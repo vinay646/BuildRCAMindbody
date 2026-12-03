@@ -24,4 +24,4 @@ echo "== pricing steps"; run_pp fx_pp_patch.py
 QT=$(q "SELECT Id FROM Quote WHERE CalculationStatus IN ('CompletedWithPricing','CompletedWithTax') AND Status = 'Draft' ORDER BY LastModifiedDate DESC LIMIT 1" | jq -r '.[0].Id')
 r=$(try $QT); echo "CHECK pricing on $QT: $r"
 if ! echo "$r" | grep -q '"isSuccess":true'; then echo "== ROLLBACK"; run_pp fx_pp_revert.py; echo "after rollback: $(try $QT)"; exit 1; fi
-grep -q "\"status\": *\"Succeeded\"" /tmp/ppdeploy.json && echo "FX STEPS LIVE" || { echo "FX STEPS NOT DEPLOYED"; exit 1; }
+grep -q "\"status\": *\"Succeeded\"" /tmp/ppdeploy.json && { echo "FX STEPS LIVE"; [ -n "${FX_ONLY:-}" ] && { echo "diag: reverting"; run_pp fx_pp_revert.py; }; } || { echo "FX STEPS NOT DEPLOYED"; exit 1; }

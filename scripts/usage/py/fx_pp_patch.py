@@ -57,6 +57,8 @@ conv = (f"<steps><hasNestedExplainability>false</hasNestedExplainability><label>
   f"<resultIncluded>false</resultIncluded><sequenceNumber>2</sequenceNumber>{FL}<stepType>BusinessKnowledgeModel</stepType></steps>")
 i = v.index(lp) + len(lp) if lp in v else None
 assert i, 'price book step moved'
+if os.environ.get('FX_ONLY') == 'lookup': conv = ''
+if os.environ.get('FX_ONLY') == 'conv': usd = ''
 v = v[:i] + usd + conv + v[i:]
 VAR = ('<variables><collection>false</collection><dataType>Text</dataType><decimalPlaces>2</decimalPlaces>'
        '<description>Constant_UnitPrice_MB_USD_Price_Book_Entries_LP</description><input>false</input>'
