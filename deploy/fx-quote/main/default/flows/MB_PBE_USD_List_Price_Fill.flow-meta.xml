@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <assignments>
+        <name>Set_USD</name><label>Set USD List Price</label><locationX>0</locationX><locationY>0</locationY>
+        <assignmentItems><assignToReference>$Record.MB_USD_List_Price__c</assignToReference><operator>Assign</operator><value><elementReference>Get_USD_Entry.UnitPrice</elementReference></value></assignmentItems>
+    </assignments>
+    <decisions>
+        <name>Found</name><label>USD entry found?</label><locationX>0</locationX><locationY>0</locationY>
+        <defaultConnectorLabel>No</defaultConnectorLabel>
+        <rules><name>Found_Yes</name><conditionLogic>and</conditionLogic>
+            <conditions><leftValueReference>Get_USD_Entry.Id</leftValueReference><operator>IsNull</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
+            <connector><targetReference>Set_USD</targetReference></connector><label>Yes</label></rules>
+    </decisions>
+    <description>Before save of a non-USD price book entry (create, or product / selling model / price book change, or USD List Price blank): copies the USD list price of the same product and selling model from the price book's USD source (FX Source Price Book, or the same book).</description>
+    <environments>Default</environments>
+    <formulas><name>SourceBook</name><dataType>String</dataType><expression>IF(ISBLANK({!Get_Book.MB_FX_Source_Pricebook__c}), {!$Record.Pricebook2Id}, {!Get_Book.MB_FX_Source_Pricebook__c})</expression></formulas>
+    <interviewLabel>MB PBE USD List Price Fill {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>MB PBE USD List Price Fill</label>
+    <processMetadataValues><name>BuilderType</name><value><stringValue>LightningFlowBuilder</stringValue></value></processMetadataValues>
+    <processMetadataValues><name>CanvasMode</name><value><stringValue>AUTO_LAYOUT_CANVAS</stringValue></value></processMetadataValues>
+    <processType>AutoLaunchedFlow</processType>
+    <recordLookups>
+        <name>Get_Book</name><label>Get price book</label><locationX>0</locationX><locationY>0</locationY>
+        <assignNullValuesIfNoRecordsFound>true</assignNullValuesIfNoRecordsFound>
+        <connector><targetReference>Get_USD_Entry</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>Id</field><operator>EqualTo</operator><value><elementReference>$Record.Pricebook2Id</elementReference></value></filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly><object>Pricebook2</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+    <recordLookups>
+        <name>Get_USD_Entry</name><label>Get the USD source entry</label><locationX>0</locationX><locationY>0</locationY>
+        <assignNullValuesIfNoRecordsFound>true</assignNullValuesIfNoRecordsFound>
+        <connector><targetReference>Found</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>Pricebook2Id</field><operator>EqualTo</operator><value><elementReference>SourceBook</elementReference></value></filters>
+        <filters><field>Product2Id</field><operator>EqualTo</operator><value><elementReference>$Record.Product2Id</elementReference></value></filters>
+        <filters><field>ProductSellingModelId</field><operator>EqualTo</operator><value><elementReference>$Record.ProductSellingModelId</elementReference></value></filters>
+        <filters><field>CurrencyIsoCode</field><operator>EqualTo</operator><value><stringValue>USD</stringValue></value></filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly><object>PricebookEntry</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+    <start>
+        <locationX>0</locationX><locationY>0</locationY>
+        <connector><targetReference>Get_Book</targetReference></connector>
+        <filterFormula>AND(TEXT({!$Record.CurrencyIsoCode}) &lt;&gt; 'USD', OR(ISNEW(), ISBLANK({!$Record.MB_USD_List_Price__c}), ISCHANGED({!$Record.Product2Id}), ISCHANGED({!$Record.ProductSellingModelId})))</filterFormula>
+        <object>PricebookEntry</object>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <triggerType>RecordBeforeSave</triggerType>
+    </start>
+    <status>Active</status>
+</Flow>

@@ -6,7 +6,7 @@
 import sys, os
 import xml.etree.ElementTree as ET
 NS = 'http://soap.sforce.com/2006/04/metadata'; ET.register_namespace('', NS); n = lambda t: f'{{{NS}}}{t}'
-HEADER = {'MbFxRate': ('number', 'MB_FX_Rate__c'), 'MbUsdPriceBook': ('string', 'MB_FX_Source_Pricebook_Id__c'), 'MbUsdCurrency': ('string', 'MB_FX_Source_Currency__c')}
+HEADER = {'MbFxRate': ('number', 'MB_FX_Rate__c')}
 ITEM = {'MbFxUsdPrice': 'number'}
 path = sys.argv[1]; tree = ET.parse(path); root = tree.getroot()
 ver = next(v for v in root.findall(n('contextDefinitionVersions')) if v.findtext(n('isActive')) == 'true')

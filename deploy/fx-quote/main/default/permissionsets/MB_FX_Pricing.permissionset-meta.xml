@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>Quote exchange rate pricing: edit the quote Exchange Rate and read the fields pricing uses to convert USD prices.</description>
+    <description>Quote exchange rate pricing: quote Exchange Rate, price book FX source and price book entry USD List Price.</description>
     <label>MB FX Pricing</label>
     <fieldPermissions><editable>true</editable><field>Quote.MB_FX_Rate__c</field><readable>true</readable></fieldPermissions>
-    <fieldPermissions><editable>false</editable><field>Quote.MB_FX_Source_Pricebook_Id__c</field><readable>true</readable></fieldPermissions>
-    <fieldPermissions><editable>false</editable><field>Quote.MB_FX_Source_Currency__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Pricebook2.MB_FX_Source_Pricebook__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>PricebookEntry.MB_USD_List_Price__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>PricebookEntry.MB_FX_Source_Pricebook_Id__c</field><readable>true</readable></fieldPermissions>
 </PermissionSet>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MB_USD_List_Price__c</fullName>
+    <description>USD list price of the same product and selling model in this price book's USD source (FX Source Price Book, or this book). Kept in sync automatically by the MB PBE USD List Price flows. Pricing uses it x Quote Exchange Rate when this entry's List Price is 0.</description>
+    <inlineHelpText>USD price this entry converts from (copied automatically from the USD price book entry). Do not edit.</inlineHelpText>
+    <label>USD List Price</label>
+    <precision>16</precision>
+    <scale>2</scale>
+    <required>false</required>
+    <type>Number</type>
+</CustomField>
