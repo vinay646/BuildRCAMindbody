@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
-# Read-only: currencies, rates, price book entries per currency, pricing setup
-sf data query -q "SELECT IsoCode, ConversionRate, IsCorporate, IsActive, DecimalPlaces FROM CurrencyType" --target-org target 2>&1 | tail -7
-sf data query -q "SELECT COUNT() FROM DatedConversionRate" --target-org target --json | jq -r '"dated rates: \(.result.totalSize // .message)"'
-sf data query -q "SELECT Pricebook2.Name pb, CurrencyIsoCode cur, IsActive act, COUNT(Id) n FROM PricebookEntry GROUP BY Pricebook2.Name, CurrencyIsoCode, IsActive" --target-org target 2>&1 | tail -14
-sf data query -q "SELECT COUNT(Id) n, CurrencyIsoCode FROM PricebookEntry WHERE Pricebook2.IsStandard = false AND IsActive = true GROUP BY CurrencyIsoCode" --target-org target 2>&1 | tail -6
-sf data query -q "SELECT CurrencyIsoCode, COUNT(Id) n FROM Quote GROUP BY CurrencyIsoCode" --target-org target 2>&1 | tail -6
-sf data query -q "SELECT Id, QuoteNumber, CurrencyIsoCode, Pricebook2.Name, TotalPrice, CreatedDate FROM Quote WHERE CurrencyIsoCode != 'USD' ORDER BY CreatedDate DESC LIMIT 5" --target-org target 2>&1 | tail -7
-sf data query -q "SELECT Quote.QuoteNumber, Product2.ProductCode, CurrencyIsoCode, ListPrice, UnitPrice, PricebookEntry.CurrencyIsoCode FROM QuoteLineItem WHERE Quote.CurrencyIsoCode != 'USD' ORDER BY CreatedDate DESC LIMIT 6" --target-org target 2>&1 | tail -8
-for o in PriceAdjustmentTier PriceAdjustmentSchedule AttributeBasedAdjustment BundleBasedAdjustment RateCardEntry ProductSellingModelOption; do sf data query -q "SELECT CurrencyIsoCode, COUNT(Id) n FROM $o GROUP BY CurrencyIsoCode" --target-org target --json | jq -c --arg o $o '{($o): [.result.records[]? | [.CurrencyIsoCode, .n]]}'; done
-sf data query -q "SELECT ApiName, Status FROM ExpressionSetVersion WHERE ExpressionSetDefinition.ProcessType = 'Pricing' AND Status = 'Active'" --target-org target 2>&1 | tail -5
+# Read-only: compare USD vs other-currency list prices per product and price book
+sf data query -q "SELECT IsoCode, ConversionRate, IsCorporate, IsActive FROM CurrencyType" --target-org target 2>&1 | grep -v Total | tail -8
+sf data query -q "SELECT Pricebook2.Name, Product2.ProductCode, ProductSellingModel.Name, CurrencyIsoCode, UnitPrice FROM PricebookEntry WHERE IsActive = true AND Product2.ProductCode IN ('MB-ACC','MB-STR','MB-ULT','MB-HW-RDR','MB-TAM') ORDER BY Product2.ProductCode, ProductSellingModel.Name, Pricebook2.Name, CurrencyIsoCode" --target-org target --json | jq -r '.result.records[] | [.Pricebook2.Name, .Product2.ProductCode, (.ProductSellingModel.Name // "-"), .CurrencyIsoCode, .UnitPrice] | @tsv' | head -70
+sf data query -q "SELECT Pricebook2.Name pb, CurrencyIsoCode c, COUNT(Id) n FROM PricebookEntry WHERE IsActive = true GROUP BY Pricebook2.Name, CurrencyIsoCode" --target-org target --json | jq -r '.result.records[] | [.pb,.c,.n]|@tsv'
+sf data query --use-tooling-api -q "SELECT DeveloperName, ActiveVersionId FROM FlowDefinition WHERE DeveloperName LIKE '%urrenc%' OR DeveloperName LIKE '%FX%' OR DeveloperName LIKE '%Conver%' OR DeveloperName LIKE '%PriceBook%' OR DeveloperName LIKE '%Pricebook%'" --target-org target --json | jq -r '.result.records[] | "\(.DeveloperName) active=\(.ActiveVersionId != null)"'
+sf data query --use-tooling-api -q "SELECT Name FROM ApexClass WHERE Name LIKE '%urrenc%' OR Name LIKE '%FX%' OR Name LIKE '%onver%'" --target-org target --json | jq -r '[.result.records[].Name]|join(", ")'
+sf data query -q "SELECT Name, CurrencyIsoCode, AdjustmentType, AdjustmentValue, Product.ProductCode FROM AttributeBasedAdjustment" --target-org target 2>&1 | tail -6
+sf data query -q "SELECT PriceAdjustmentSchedule.Name s, CurrencyIsoCode c, AdjustmentType t, COUNT(Id) n FROM PriceAdjustmentTier GROUP BY PriceAdjustmentSchedule.Name, CurrencyIsoCode, AdjustmentType" --target-org target --json | jq -r '.result.records[] | [.s,.c,.t,.n]|@tsv'
