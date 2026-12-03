@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MB_FX_Manual_Price__c</fullName>
+    <description>Checked = keep this entry's price as typed; the USD conversion skips it.</description>
+    <label>FX Manual Price</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

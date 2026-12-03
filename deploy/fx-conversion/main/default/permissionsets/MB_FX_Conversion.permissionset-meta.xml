@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>View and maintain the USD currency conversion fields on price books and price book entries.</description>
+    <label>MB FX Conversion</label>
+    <classAccesses><apexClass>MB_FX_PriceConverter</apexClass><enabled>true</enabled></classAccesses>
+    <fieldPermissions><editable>true</editable><field>Pricebook2.MB_FX_Source_Pricebook__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>PricebookEntry.MB_FX_Manual_Price__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>PricebookEntry.MB_FX_Source_USD_Price__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>PricebookEntry.MB_FX_Rate__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>false</editable><field>PricebookEntry.MB_FX_Converted_On__c</field><readable>true</readable></fieldPermissions>
+</PermissionSet>
