@@ -57,6 +57,11 @@ conv = (f"<steps><hasNestedExplainability>false</hasNestedExplainability><label>
 i = v.index(lp) + len(lp) if lp in v else None
 assert i, 'price book step moved'
 v = v[:i] + usd + conv + v[i:]
+VAR = ('<variables><collection>false</collection><dataType>Text</dataType><decimalPlaces>2</decimalPlaces>'
+       '<description>Constant_UnitPrice_MB_USD_Price_Book_Entries_LP</description><input>false</input>'
+       '<name>Constant_UnitPrice_MB_USD_Price_Book_Entries_LP</name><output>false</output><type>Constant</type><value>UnitPrice</value></variables>')
+if 'Constant_UnitPrice_MB_USD_Price_Book_Entries_LP</name>' not in v:
+    j = v.index('<variables>'); v = v[:j] + VAR + v[j:]
 first = x.index(vers[0]); last = x.rindex(vers[-1]) + len(vers[-1])
 open(out, 'w').write(x[:first] + v + x[last:])
 print('PATCHED active version', n, 'after step seq', seq)
