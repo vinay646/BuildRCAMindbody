@@ -2,8 +2,13 @@
 # CHANGES dev (diagnosis): variant steps, reprice GBP quote 00000414, read list price, revert.  V1 rate only: ListPrice x MbFxRate.  V2 USD lookup only: ListPrice = MbFxUsdPrice
 API="/services/data/v$ORG_API"
 Q=$(sf data query -q "SELECT Id FROM Quote WHERE QuoteNumber = '00000414'" --target-org target --json | jq -r '.result.records[0].Id')
-chk() { sf api request rest "$API/connect/rev/sales-transaction/actions/place" --method POST --body "{\"pricingPref\":\"Force\",\"catalogRatesPref\":\"Skip\",\"configurationPref\":{\"configurationMethod\":\"Skip\"},\"taxPref\":\"Skip\",\"graph\":{\"graphId\":\"d\",\"records\":[{\"referenceId\":\"q\",\"record\":{\"attributes\":{\"type\":\"Quote\",\"method\":\"PATCH\",\"id\":\"$Q\"},\"Description\":\"diag $RANDOM\"}}]}}" --target-org target 2>&1 | jq -c '{isSuccess}'; sleep 8
-  sf data query -q "SELECT ListPrice, UnitPrice, NetUnitPrice FROM QuoteLineItem WHERE QuoteId = '$Q'" --target-org target --json | jq -c '[.result.records[] | del(.attributes)]'; }
+L0=$(sf data query -q "SELECT Product2Id, PricebookEntryId FROM QuoteLineItem WHERE QuoteId = '$Q' LIMIT 1" --target-org target --json | jq -c '.result.records[0]')
+chk() { TODAY=$(date -u +%Y-%m-%d); END=$(date -u -d '+12 months -1 day' +%Y-%m-%d)
+  B=$(jq -nc --arg id "$Q" --argjson l "$L0" --arg s "$TODAY" --arg en "$END" '{pricingPref: "Force", catalogRatesPref: "Skip", configurationPref: {configurationMethod: "Skip"}, taxPref: "Skip",
+    graph: {graphId: "d", records: [{referenceId: "q1", record: {attributes: {type: "Quote", method: "PATCH", id: $id}, Description: "diag"}},
+      {referenceId: "l1", record: {attributes: {type: "QuoteLineItem", method: "POST"}, QuoteId: "@{q1.id}", Product2Id: $l.Product2Id, PricebookEntryId: $l.PricebookEntryId, Quantity: 1, StartDate: $s, EndDate: $en, PeriodBoundary: "Anniversary", BillingFrequency: "Monthly"}}]}}')
+  sf api request rest "$API/connect/rev/sales-transaction/actions/place" --method POST --body "$B" --target-org target 2>&1 | jq -c '{isSuccess, e: .errorResponse[0].message}'; sleep 8
+  sf data query -q "SELECT ListPrice, UnitPrice, NetUnitPrice FROM QuoteLineItem WHERE QuoteId = '$Q' ORDER BY CreatedDate DESC LIMIT 1" --target-org target --json | jq -c '[.result.records[] | del(.attributes)]'; }
 echo "current (full FX steps live): $(chk)"
 : 
 T=$(mktemp -d)
