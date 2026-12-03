@@ -35,6 +35,8 @@ if not STD: usd = re.sub(r'(<name>LookUpId</name><output>false</output><type>Lit
 if not STD: usd = re.sub(r'(<name>LookUpApiName</name><output>false</output><type>Literal</type><value>)[^<]*', r'\1MB_USD_Price_Book_Entries', usd)
 if not STD: usd = re.sub(r'(<name>ListPriceField</name><output>false</output><type>Parameter</type><value>)[^<]*', r'\1Constant_UnitPrice_MB_USD_Price_Book_Entries_LP', usd)
 usd = re.sub(r'<sequenceNumber>\d+</sequenceNumber>(\s*<shouldExpos)', f'<sequenceNumber>{seq + 1}</sequenceNumber>\\1', usd, count=1)
+if os.environ.get('FX_CUR_LITERAL'):
+    usd = usd.replace('<parameters><input>true</input><name>Pricebook2Id</name>', '<parameters><input>true</input><name>CurrencyIsoCode</name><output>false</output><type>Literal</type><value>USD</value></parameters><parameters><input>true</input><name>Pricebook2Id</name>', 1)
 assert os.environ['FX_USD_BOOK'] in usd and 'MbFxUsdPrice' in usd and (STD or 'MB_USD_Price_Book_Entries' in usd), 'lookup copy failed'
 FL = ('<shouldExposExecPathMsgOnly>true</shouldExposExecPathMsgOnly><shouldExposeConditionDetails>false</shouldExposeConditionDetails>'
       '<shouldShowExplExternally>false</shouldShowExplExternally>')

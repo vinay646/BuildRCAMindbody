@@ -9,7 +9,7 @@ chk() { TODAY=$(date -u +%Y-%m-%d); END=$(date -u -d '+12 months -1 day' +%Y-%m-
       {referenceId: "l1", record: {attributes: {type: "QuoteLineItem", method: "POST"}, QuoteId: "@{q1.id}", Product2Id: $l.Product2Id, PricebookEntryId: $l.PricebookEntryId, Quantity: 1, StartDate: $s, EndDate: $en, PeriodBoundary: "Anniversary", BillingFrequency: "Monthly"}}]}}')
   sf api request rest "$API/connect/rev/sales-transaction/actions/place" --method POST --body "$B" --target-org target 2>&1 | jq -c '{isSuccess, e: .errorResponse[0].message}'; sleep 8
   sf data query -q "SELECT ListPrice, UnitPrice, NetUnitPrice FROM QuoteLineItem WHERE QuoteId = '$Q' ORDER BY CreatedDate DESC LIMIT 1" --target-org target --json | jq -c '[.result.records[] | del(.attributes)]'; }
-echo "current (full FX steps live): $(chk)"
+R0=$PWD; T0=$(mktemp -d); (cd $T0; sf project generate --name c >/dev/null 2>&1; cd c; sf project retrieve start --metadata "ContextDefinition:RLM_SalesTransactionContext" --target-org target >/dev/null 2>&1; python3 "$R0/scripts/usage/py/ctx_unmapped.py" "$(find . -name 'RLM_SalesTransactionContext*.xml' | head -1)" | grep -i "fx\|usd")
 : 
 T=$(mktemp -d)
 run() { echo "######## $1"; R=$PWD; ( cd $T; rm -rf p; sf project generate --name p >/dev/null 2>&1; cd p
@@ -24,9 +24,7 @@ run() { echo "######## $1"; R=$PWD; ( cd $T; rm -rf p; sf project generate --nam
 export FX_USD_BOOK=$(sf data query -q "SELECT Id FROM Pricebook2 WHERE Name = 'North America & Asia (USD)'" --target-org target --json | jq -r ".result.records[0].Id")
 export FX_DT_ID=$(sf data query -q "SELECT Id FROM DecisionTable WHERE DeveloperName = 'MB_USD_Price_Book_Entries'" --target-org target --json | jq -r '.result.records[0].Id')
 run "revert" fx_pp_revert.py
-FX_ONLY=conv FX_FILTER_TAG=Product FX_NO_RATE=1 FX_FORMULA='123' run "V4 constant 123, filter Product" fx_pp_patch.py; echo "V4 (expect 123): $(chk)"
+FX_ONLY=conv FX_FILTER_TAG=Product FX_NO_RATE=1 FX_FORMULA='MbFxRate * 1000' run "V8 rate value" fx_pp_patch.py; echo "V8 (expect 751.31): $(chk)"
 run "revert" fx_pp_revert.py
-FX_ONLY=conv FX_FILTER_TAG=Product FX_NO_RATE=1 FX_FORMULA='ROUND(ListPrice * MbFxRate, 2)' run "V5 rate, filter Product" fx_pp_patch.py; echo "V5 (expect 322.31): $(chk)"
-run "revert" fx_pp_revert.py
-FX_FILTER_TAG=Product FX_NO_RATE=1 FX_FORMULA='MbFxUsdPrice + 1000' run "V6 USD lookup, filter Product" fx_pp_patch.py; echo "V6 (expect 1499): $(chk)"
+FX_STD_DT=1 FX_CUR_LITERAL=1 FX_FILTER_TAG=Product FX_NO_RATE=1 FX_FORMULA='MbFxUsdPrice + 1000' run "V7 std table + USD literal" fx_pp_patch.py; echo "V7 (expect 1499): $(chk)"
 run "revert" fx_pp_revert.py; echo "final (no FX steps): $(chk)"
