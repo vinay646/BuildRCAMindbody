@@ -2,12 +2,12 @@
 """Adds the quote exchange-rate pricing attributes to RLM_SalesTransactionContext (active version), in place:
   SalesTransaction: MbFxRate (number) <- Quote.MB_FX_Rate__c, MbUsdPriceBook (string) <- Quote.MB_FX_Source_Pricebook_Id__c,
                     MbUsdCurrency (string) <- Quote.MB_FX_Source_Currency__c
-  SalesTransactionItem: MbUsdListPrice (number), no mapping (filled by pricing)."""
+  SalesTransactionItem: MbFxUsdListPrice (number, input/output), no mapping (filled by pricing)."""
 import sys
 import xml.etree.ElementTree as ET
 NS = 'http://soap.sforce.com/2006/04/metadata'; ET.register_namespace('', NS); n = lambda t: f'{{{NS}}}{t}'
 HEADER = {'MbFxRate': ('number', 'MB_FX_Rate__c'), 'MbUsdPriceBook': ('string', 'MB_FX_Source_Pricebook_Id__c'), 'MbUsdCurrency': ('string', 'MB_FX_Source_Currency__c')}
-ITEM = {'MbUsdListPrice': 'number'}
+ITEM = {'MbFxUsdListPrice': 'number'}
 path = sys.argv[1]; tree = ET.parse(path); root = tree.getroot()
 ver = next(v for v in root.findall(n('contextDefinitionVersions')) if v.findtext(n('isActive')) == 'true')
 def node(title): return next(x for x in ver.iter(n('contextNodes')) if x.findtext(n('title')) == title)
