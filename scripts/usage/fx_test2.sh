@@ -5,7 +5,7 @@ set -uo pipefail
 API="/services/data/v$ORG_API"
 q() { sf data query --query "$1" --target-org target --json | jq -c '[.result.records[]? | del(.attributes)]'; }
 rest() { sf api request rest "$API$2" --method "$1" ${3:+--body "$3"} --target-org target 2>&1; }
-ACC=$(q "SELECT AccountId FROM Opportunity WHERE Account.Name != null AND IsClosed = false ORDER BY CreatedDate DESC LIMIT 1" | jq -r '.[0].AccountId')
+ACC=$(q "SELECT Id FROM Account WHERE Name = 'Pulse Fitness Brands' LIMIT 1" | jq -r '.[0].Id // empty'); [ -z "$ACC" ] && ACC=$(q "SELECT AccountId FROM Quote WHERE CalculationStatus = 'CompletedWithPricing' ORDER BY LastModifiedDate DESC LIMIT 1" | jq -r '.[0].AccountId')
 CON=$(q "SELECT Id FROM Contact WHERE AccountId = '$ACC' LIMIT 1" | jq -r '.[0].Id // empty')
 [ -z "$CON" ] && CON=$(sf data create record -s Contact -v "LastName='FX Tester' AccountId=$ACC" --target-org target --json | jq -r .result.id)
 TODAY=$(date -u +%Y-%m-%d); END=$(date -u -d '+12 months -1 day' +%Y-%m-%d)
@@ -14,7 +14,7 @@ quote() { local CUR=$1 PB=$2; OPP=$(sf data create record -s Opportunity -v "Nam
 addline() { local QU=$1 E=$2 P=$3; B=$(jq -nc --arg id "$QU" --arg p "$P" --arg e "$E" --arg s "$TODAY" --arg en "$END" '{pricingPref: "Force", catalogRatesPref: "Skip", configurationPref: {configurationMethod: "Skip"}, taxPref: "Skip",
     graph: {graphId: "fx", records: [{referenceId: "q1", record: {attributes: {type: "Quote", method: "PATCH", id: $id}, Description: "FX test"}},
       {referenceId: "l1", record: {attributes: {type: "QuoteLineItem", method: "POST"}, QuoteId: "@{q1.id}", Product2Id: $p, PricebookEntryId: $e, Quantity: 1, StartDate: $s, EndDate: $en, PeriodBoundary: "Anniversary", BillingFrequency: "Monthly"}}]}}')
-  echo "  add line: $(rest POST /connect/rev/sales-transaction/actions/place "$B" | jq -c '{isSuccess, e: .errorResponse[0].message}')"; sleep 8
+  echo "  add line: $(rest POST /connect/rev/sales-transaction/actions/place "$B" | jq -c "{isSuccess, e: .errorResponse[0].message}")" >&2; sleep 8
   q "SELECT Quote.QuoteNumber, Quote.MB_FX_Rate__c, UnitPrice, NetUnitPrice FROM QuoteLineItem WHERE QuoteId = '$QU' ORDER BY CreatedDate DESC LIMIT 1" | jq -c '.[0] | {quote: .Quote.QuoteNumber, rate: .Quote.MB_FX_Rate__c, listPrice: .UnitPrice, net: .NetUnitPrice}'; }
 cmp() { python3 -c "import sys;a,b=float('$1'),float('$2');print('PASS' if abs(a-b)<0.011 else 'FAIL')"; }
 for CUR in GBP EUR; do
