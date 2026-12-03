@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # CHANGES the org (diagnosis, ends with the real FX steps re-applied): new GBP quote per check, line list price under variant formulas
+sf project deploy start --source-dir deploy/fx-quote/main/default/permissionsets --target-org target --wait 20 --json | jq -c "{permset: .result.status, e: [.result.details.componentFailures? | if type==\"array\" then .[] else . end | select(.!=null) | .problem]}"
 R=$PWD; API="/services/data/v$ORG_API"
 q() { sf data query --query "$1" --target-org target --json | jq -c '[.result.records[]? | del(.attributes)]'; }
 DT=$(q "SELECT Id FROM DecisionTable WHERE DeveloperName = 'MB_PBE_FX'" | jq -r '.[0].Id')

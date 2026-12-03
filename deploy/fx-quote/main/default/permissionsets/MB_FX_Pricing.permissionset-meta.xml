@@ -5,4 +5,5 @@
     <fieldPermissions><editable>true</editable><field>Quote.MB_FX_Rate__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Pricebook2.MB_FX_Source_Pricebook__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>PricebookEntry.MB_USD_List_Price__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>QuoteLineItem.ProductSellingModelId</field><readable>true</readable></fieldPermissions>
 </PermissionSet>
