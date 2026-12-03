@@ -27,10 +27,14 @@ usd = usd.replace('<label>Get base prices from price book</label>', '<label>Mind
 usd = re.sub(r'(<name>Pricebook2Id</name><output>false</output><type>Parameter</type><value>)[^<]*', r'\1MbUsdPriceBook', usd)
 usd = re.sub(r'(<name>HideWaterfall</name><output>false</output><type>Literal</type><value>)[^<]*', r'\1true', usd)
 usd = re.sub(r'(<name>ListPrice</name><output>true</output><type>Parameter</type><value>)ListPrice', r'\1MbFxUsdListPrice', usd)
-cur = '<parameters><input>true</input><name>CurrencyIsoCode</name><output>false</output><type>Parameter</type><value>MbUsdCurrency</value></parameters>'
-usd = usd.replace('<parameters><input>true</input><name>Pricebook2Id</name>', cur + '<parameters><input>true</input><name>Pricebook2Id</name>', 1)
+import os
+DTID = os.environ['FX_DT_ID']
+usd = re.sub(r'(<name>LookUpName</name><output>false</output><type>Literal</type><value>)[^<]*', r'\1MB USD Price Book Entries', usd)
+usd = re.sub(r'(<name>LookUpId</name><output>false</output><type>Literal</type><value>)[^<]*', r'\g<1>' + DTID, usd)
+usd = re.sub(r'(<name>LookUpApiName</name><output>false</output><type>Literal</type><value>)[^<]*', r'\1MB_USD_Price_Book_Entries', usd)
+usd = re.sub(r'(<name>ListPriceField</name><output>false</output><type>Parameter</type><value>)[^<]*', r'\1Constant_UnitPrice_MB_USD_Price_Book_Entries_LP', usd)
 usd = re.sub(r'<sequenceNumber>\d+</sequenceNumber>(\s*<shouldExpos)', f'<sequenceNumber>{seq + 1}</sequenceNumber>\\1', usd, count=1)
-assert 'MbUsdPriceBook' in usd and 'MbFxUsdListPrice' in usd and 'MbUsdCurrency' in usd, 'lookup copy failed'
+assert 'MbUsdPriceBook' in usd and 'MbFxUsdListPrice' in usd and 'MB_USD_Price_Book_Entries' in usd, 'lookup copy failed'
 FL = ('<shouldExposExecPathMsgOnly>true</shouldExposExecPathMsgOnly><shouldExposeConditionDetails>false</shouldExposeConditionDetails>'
       '<shouldShowExplExternally>false</shouldShowExplExternally>')
 def P(nm, t, val, o=False): return f"<parameters><input>{'false' if o else 'true'}</input><name>{nm}</name><output>{'true' if o else 'false'}</output><type>{t}</type><value>{val}</value></parameters>"
