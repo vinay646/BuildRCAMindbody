@@ -38,14 +38,14 @@ def P(nm, t, val, o=False): return f"<parameters><input>{'false' if o else 'true
 G = 'MindbodyFxConversion'
 conv = (f"<steps><hasNestedExplainability>false</hasNestedExplainability><label>Mindbody FX – convert USD list price to quote currency</label><name>{G}</name>"
   f"<resultIncluded>false</resultIncluded><sequenceNumber>{seq + 2}</sequenceNumber>{FL}<stepType>ListGroup</stepType></steps>"
-  "<steps><advancedCondition><conditionLogic>1 AND (2 OR 3)</conditionLogic>"
+  ("<steps><advancedCondition><conditionLogic>1</conditionLogic><criteria><operator>IsNotNull</operator><sequenceNumber>1</sequenceNumber><sourceFieldName>Product</sourceFieldName></criteria>" if os.environ.get("FX_DIAG") else "<steps><advancedCondition><conditionLogic>1 AND (2 OR 3)</conditionLogic>"
   "<criteria><operator>IsNotNull</operator><sequenceNumber>1</sequenceNumber><sourceFieldName>MbFxUsdPrice</sourceFieldName></criteria>"
   "<criteria><operator>IsNull</operator><sequenceNumber>2</sequenceNumber><sourceFieldName>ListPrice</sourceFieldName></criteria>"
-  "<criteria><operator>Equals</operator><sequenceNumber>3</sequenceNumber><sourceFieldName>ListPrice</sourceFieldName><value>0</value><valueType>Literal</valueType></criteria>"
+  "<criteria><operator>Equals</operator><sequenceNumber>3</sequenceNumber><sourceFieldName>ListPrice</sourceFieldName><value>0</value><valueType>Literal</valueType></criteria>")
   f"</advancedCondition><hasNestedExplainability>false</hasNestedExplainability><label>Filter lines with a USD List Price and no local list price</label>"
   f"<name>{G}Filter</name><parentStep>{G}</parentStep><resultIncluded>false</resultIncluded><sequenceNumber>1</sequenceNumber>{FL}<stepType>AdvancedListFilter</stepType></steps>"
   "<steps><actionType>FormulaBasedPricing</actionType><customElement>"
-  + P('formula-section-0-input', 'Formula', 'ROUND(MbFxUsdPrice * MbFxRate, 2)') + P('formulaSectionCount', 'Literal', '1')
+  + P('formula-section-0-input', 'Formula', os.environ.get('FX_DIAG') or 'ROUND(MbFxUsdPrice * MbFxRate, 2)') + P('formulaSectionCount', 'Literal', '1')
   + P('HideWaterfall', 'Literal', 'false') + P('sectionCount', 'Literal', '0') + P('selectedFunction', 'Literal', 'Get') + P('IsRealTime', 'Literal', 'false')
   + P('formula-section-0-output', 'Parameter', 'ListPrice', True) + P('Output Variable', 'Parameter', 'ListPrice', True)
   + "</customElement><description>Formula Based Pricing</description><hasNestedExplainability>false</hasNestedExplainability>"
