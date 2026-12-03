@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# CHANGES dev: FX decision table (deploy + refresh), wait for it to load, FX pricing steps with auto-rollback, FX quote test
-sf project deploy start --source-dir deploy/fx-dt --target-org target --wait 30 --json | jq -c '{s: .result.status, e: [.result.details.componentFailures? | if type=="array" then .[] else . end | select(.!=null) | .problem]}'
-sf api request rest "/services/data/v$ORG_API/actions/standard/refreshDecisionTable" --method POST --body '{"inputs":[{"DecisionTableApiName":"MB_USD_PBE"}]}' --target-org target | jq -c '.[0].outputValues'
-for i in 1 2 3 4 5 6; do sleep 20; s=$(sf data query -q "SELECT Status, LastSyncDate FROM DecisionTable WHERE DeveloperName = 'MB_USD_PBE'" --target-org target --json | jq -c '.result.records[0] | {Status, LastSyncDate}'); echo "dt $s"; echo "$s" | grep -q '"LastSyncDate":"2' && break; done
+# CHANGES the org: registers the MB USD Price Book Entries lookup table in the active pricing recipe (ListPrice), then FX pricing steps (auto-rollback) and the FX quote test
+RC=$(sf data query -q "SELECT Id FROM PricingRecipe WHERE IsActive = true LIMIT 1" --target-org target --json | jq -r '.result.records[0].Id')
+DT=$(sf data query -q "SELECT Id FROM DecisionTable WHERE DeveloperName = 'MB_USD_Price_Book_Entries'" --target-org target --json | jq -r '.result.records[0].Id')
+if [ "$DT" = null ]; then sf project deploy start --source-dir deploy/fx-dt --target-org target --wait 30 --json | jq -c '{s: .result.status}'; sleep 5
+  DT=$(sf data query -q "SELECT Id FROM DecisionTable WHERE DeveloperName = 'MB_USD_Price_Book_Entries'" --target-org target --json | jq -r '.result.records[0].Id'); fi
+HAVE=$(sf data query -q "SELECT Id FROM PricingRecipeTableMapping WHERE PricingRecipeId = '$RC' AND LookupTableId = '$DT'" --target-org target --json | jq -r '.result.totalSize')
+[ "$HAVE" = 0 ] && sf data create record -s PricingRecipeTableMapping -v "PricingRecipeId=$RC LookupTableId=$DT PricingComponentType=ListPrice" --target-org target --json | jq -c '{status, id: .result.id, message}'
+echo "recipe $RC dt $DT"
 ./scripts/usage/fx_pp_apply.sh && ./scripts/usage/fx_test.sh
