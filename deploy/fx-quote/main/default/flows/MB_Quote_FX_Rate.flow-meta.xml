@@ -2,36 +2,71 @@
 <Flow xmlns="http://soap.sforce.com/2006/04/metadata">
     <apiVersion>62.0</apiVersion>
     <assignments>
-        <name>Set_Rate</name><label>Set exchange rate</label><locationX>0</locationX><locationY>0</locationY>
+        <name>Set_USD</name><label>USD quote: rate 1</label><locationX>0</locationX><locationY>0</locationY>
+        <assignmentItems><assignToReference>$Record.MB_FX_Rate__c</assignToReference><operator>Assign</operator><value><numberValue>1.0</numberValue></value></assignmentItems>
+    </assignments>
+    <assignments>
+        <name>Set_Dated_Rate</name><label>Rate from dated exchange rate</label><locationX>0</locationX><locationY>0</locationY>
+        <assignmentItems><assignToReference>$Record.MB_FX_Rate__c</assignToReference><operator>Assign</operator><value><elementReference>Get_Dated_Rate.ConversionRate</elementReference></value></assignmentItems>
+    </assignments>
+    <assignments>
+        <name>Set_Currency_Rate</name><label>Rate from Manage Currencies</label><locationX>0</locationX><locationY>0</locationY>
         <assignmentItems><assignToReference>$Record.MB_FX_Rate__c</assignToReference><operator>Assign</operator><value><elementReference>Get_Currency.ConversionRate</elementReference></value></assignmentItems>
     </assignments>
     <decisions>
-        <name>Found</name><label>Currency found?</label><locationX>0</locationX><locationY>0</locationY>
-        <defaultConnectorLabel>No</defaultConnectorLabel>
-        <rules><name>Found_Yes</name><conditionLogic>and</conditionLogic>
-            <conditions><leftValueReference>Get_Currency.Id</leftValueReference><operator>IsNull</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
-            <connector><targetReference>Set_Rate</targetReference></connector><label>Yes</label></rules>
+        <name>Is_USD</name><label>Corporate currency (USD)?</label><locationX>0</locationX><locationY>0</locationY>
+        <defaultConnector><targetReference>Get_Dated_Rate</targetReference></defaultConnector><defaultConnectorLabel>No</defaultConnectorLabel>
+        <rules><name>USD_Yes</name><conditionLogic>and</conditionLogic>
+            <conditions><leftValueReference>QuoteCurrency</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>USD</stringValue></rightValue></conditions>
+            <connector><targetReference>Set_USD</targetReference></connector><label>Yes</label></rules>
     </decisions>
-    <description>Fills Quote Exchange Rate (1 USD =) from Setup &gt; Manage Currencies when a quote is created without a rate or its currency changes. A rate typed by the user is kept until the currency changes.</description>
+    <decisions>
+        <name>Dated_Found</name><label>Dated rate found?</label><locationX>0</locationX><locationY>0</locationY>
+        <defaultConnector><targetReference>Get_Currency</targetReference></defaultConnector><defaultConnectorLabel>No (Advanced Currency Management off or no rate)</defaultConnectorLabel>
+        <rules><name>Dated_Yes</name><conditionLogic>and</conditionLogic>
+            <conditions><leftValueReference>Get_Dated_Rate.Id</leftValueReference><operator>IsNull</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
+            <connector><targetReference>Set_Dated_Rate</targetReference></connector><label>Yes</label></rules>
+    </decisions>
+    <decisions>
+        <name>Currency_Found</name><label>Currency rate found?</label><locationX>0</locationX><locationY>0</locationY>
+        <defaultConnectorLabel>No</defaultConnectorLabel>
+        <rules><name>Currency_Yes</name><conditionLogic>and</conditionLogic>
+            <conditions><leftValueReference>Get_Currency.Id</leftValueReference><operator>IsNull</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
+            <connector><targetReference>Set_Currency_Rate</targetReference></connector><label>Yes</label></rules>
+    </decisions>
+    <description>Fills Quote Exchange Rate (1 USD =) when a quote is created without a rate, or its currency or start date changes: the DatedConversionRate effective on the quote date (StartDate, else today), else the CurrencyType rate (Advanced Currency Management off), USD = 1. A rate typed by the user is kept until currency or start date changes.</description>
     <environments>Default</environments>
     <formulas><name>QuoteCurrency</name><dataType>String</dataType><expression>TEXT({!$Record.CurrencyIsoCode})</expression></formulas>
+    <formulas><name>RateDate</name><dataType>Date</dataType><expression>IF(ISBLANK({!$Record.StartDate}), TODAY(), {!$Record.StartDate})</expression></formulas>
     <interviewLabel>MB Quote FX Rate {!$Flow.CurrentDateTime}</interviewLabel>
     <label>MB Quote FX Rate</label>
     <processMetadataValues><name>BuilderType</name><value><stringValue>LightningFlowBuilder</stringValue></value></processMetadataValues>
     <processMetadataValues><name>CanvasMode</name><value><stringValue>AUTO_LAYOUT_CANVAS</stringValue></value></processMetadataValues>
     <processType>AutoLaunchedFlow</processType>
     <recordLookups>
-        <name>Get_Currency</name><label>Get the quote currency rate</label><locationX>0</locationX><locationY>0</locationY>
+        <name>Get_Dated_Rate</name><label>Get dated exchange rate effective on the quote date</label><locationX>0</locationX><locationY>0</locationY>
         <assignNullValuesIfNoRecordsFound>true</assignNullValuesIfNoRecordsFound>
-        <connector><targetReference>Found</targetReference></connector>
+        <connector><targetReference>Dated_Found</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>IsoCode</field><operator>EqualTo</operator><value><elementReference>QuoteCurrency</elementReference></value></filters>
+        <filters><field>StartDate</field><operator>LessThanOrEqualTo</operator><value><elementReference>RateDate</elementReference></value></filters>
+        <filters><field>NextStartDate</field><operator>GreaterThan</operator><value><elementReference>RateDate</elementReference></value></filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly><object>DatedConversionRate</object>
+        <sortField>StartDate</sortField><sortOrder>Desc</sortOrder>
+        <storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+    <recordLookups>
+        <name>Get_Currency</name><label>Get currency rate (Manage Currencies)</label><locationX>0</locationX><locationY>0</locationY>
+        <assignNullValuesIfNoRecordsFound>true</assignNullValuesIfNoRecordsFound>
+        <connector><targetReference>Currency_Found</targetReference></connector>
         <filterLogic>and</filterLogic>
         <filters><field>IsoCode</field><operator>EqualTo</operator><value><elementReference>QuoteCurrency</elementReference></value></filters>
         <getFirstRecordOnly>true</getFirstRecordOnly><object>CurrencyType</object><storeOutputAutomatically>true</storeOutputAutomatically>
     </recordLookups>
     <start>
         <locationX>0</locationX><locationY>0</locationY>
-        <connector><targetReference>Get_Currency</targetReference></connector>
-        <filterFormula>OR(ISNEW() &amp;&amp; ISBLANK({!$Record.MB_FX_Rate__c}), ISCHANGED({!$Record.CurrencyIsoCode}))</filterFormula>
+        <connector><targetReference>Is_USD</targetReference></connector>
+        <filterFormula>OR(AND(ISNEW(), ISBLANK({!$Record.MB_FX_Rate__c})), ISCHANGED({!$Record.CurrencyIsoCode}), ISCHANGED({!$Record.StartDate}))</filterFormula>
         <object>Quote</object>
         <recordTriggerType>CreateAndUpdate</recordTriggerType>
         <triggerType>RecordBeforeSave</triggerType>

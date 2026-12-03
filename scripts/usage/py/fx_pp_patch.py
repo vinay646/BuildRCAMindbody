@@ -29,12 +29,13 @@ usd = re.sub(r'(<name>HideWaterfall</name><output>false</output><type>Literal</t
 usd = re.sub(r'(<name>ListPrice</name><output>true</output><type>Parameter</type><value>)ListPrice', r'\1MbFxUsdListPrice', usd)
 import os
 DTID = os.environ['FX_DT_ID']
-usd = re.sub(r'(<name>LookUpName</name><output>false</output><type>Literal</type><value>)[^<]*', r'\1MB USD Price Book Entries', usd)
-usd = re.sub(r'(<name>LookUpId</name><output>false</output><type>Literal</type><value>)[^<]*', r'\g<1>' + DTID, usd)
-usd = re.sub(r'(<name>LookUpApiName</name><output>false</output><type>Literal</type><value>)[^<]*', r'\1MB_USD_Price_Book_Entries', usd)
-usd = re.sub(r'(<name>ListPriceField</name><output>false</output><type>Parameter</type><value>)[^<]*', r'\1Constant_UnitPrice_MB_USD_Price_Book_Entries_LP', usd)
+STD = os.environ.get('FX_STD_DT') == '1'
+if not STD: usd = re.sub(r'(<name>LookUpName</name><output>false</output><type>Literal</type><value>)[^<]*', r'\1MB USD Price Book Entries', usd)
+if not STD: usd = re.sub(r'(<name>LookUpId</name><output>false</output><type>Literal</type><value>)[^<]*', r'\g<1>' + DTID, usd)
+if not STD: usd = re.sub(r'(<name>LookUpApiName</name><output>false</output><type>Literal</type><value>)[^<]*', r'\1MB_USD_Price_Book_Entries', usd)
+if not STD: usd = re.sub(r'(<name>ListPriceField</name><output>false</output><type>Parameter</type><value>)[^<]*', r'\1Constant_UnitPrice_MB_USD_Price_Book_Entries_LP', usd)
 usd = re.sub(r'<sequenceNumber>\d+</sequenceNumber>(\s*<shouldExpos)', f'<sequenceNumber>{seq + 1}</sequenceNumber>\\1', usd, count=1)
-assert os.environ['FX_USD_BOOK'] in usd and 'MbFxUsdListPrice' in usd and 'MB_USD_Price_Book_Entries' in usd, 'lookup copy failed'
+assert os.environ['FX_USD_BOOK'] in usd and 'MbFxUsdListPrice' in usd and (STD or 'MB_USD_Price_Book_Entries' in usd), 'lookup copy failed'
 FL = ('<shouldExposExecPathMsgOnly>true</shouldExposExecPathMsgOnly><shouldExposeConditionDetails>false</shouldExposeConditionDetails>'
       '<shouldShowExplExternally>false</shouldShowExplExternally>')
 def P(nm, t, val, o=False): return f"<parameters><input>{'false' if o else 'true'}</input><name>{nm}</name><output>{'true' if o else 'false'}</output><type>{t}</type><value>{val}</value></parameters>"
@@ -60,7 +61,7 @@ v = v[:i] + usd + conv + v[i:]
 VAR = ('<variables><collection>false</collection><dataType>Text</dataType><decimalPlaces>2</decimalPlaces>'
        '<description>Constant_UnitPrice_MB_USD_Price_Book_Entries_LP</description><input>false</input>'
        '<name>Constant_UnitPrice_MB_USD_Price_Book_Entries_LP</name><output>false</output><type>Constant</type><value>UnitPrice</value></variables>')
-if 'Constant_UnitPrice_MB_USD_Price_Book_Entries_LP</name>' not in v:
+if not STD and 'Constant_UnitPrice_MB_USD_Price_Book_Entries_LP</name>' not in v:
     j = v.index('<variables>'); v = v[:j] + VAR + v[j:]
 first = x.index(vers[0]); last = x.rindex(vers[-1]) + len(vers[-1])
 open(out, 'w').write(x[:first] + v + x[last:])
