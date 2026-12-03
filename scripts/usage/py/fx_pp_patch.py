@@ -35,6 +35,8 @@ if not STD: usd = re.sub(r'(<name>LookUpId</name><output>false</output><type>Lit
 if not STD: usd = re.sub(r'(<name>LookUpApiName</name><output>false</output><type>Literal</type><value>)[^<]*', r'\1MB_USD_Price_Book_Entries', usd)
 if not STD: usd = re.sub(r'(<name>ListPriceField</name><output>false</output><type>Parameter</type><value>)[^<]*', r'\1Constant_UnitPrice_MB_USD_Price_Book_Entries_LP', usd)
 usd = re.sub(r'<sequenceNumber>\d+</sequenceNumber>(\s*<shouldExpos)', f'<sequenceNumber>{seq + 1}</sequenceNumber>\\1', usd, count=1)
+if os.environ.get('FX_CUR_PARAM'):
+    usd = usd.replace('<parameters><input>true</input><name>Pricebook2Id</name>', '<parameters><input>true</input><name>CurrencyIsoCode</name><output>false</output><type>Parameter</type><value>' + os.environ['FX_CUR_PARAM'] + '</value></parameters><parameters><input>true</input><name>Pricebook2Id</name>', 1)
 if os.environ.get('FX_CUR_LITERAL'):
     usd = usd.replace('<parameters><input>true</input><name>Pricebook2Id</name>', '<parameters><input>true</input><name>CurrencyIsoCode</name><output>false</output><type>Literal</type><value>USD</value></parameters><parameters><input>true</input><name>Pricebook2Id</name>', 1)
 assert os.environ['FX_USD_BOOK'] in usd and 'MbFxUsdPrice' in usd and (STD or 'MB_USD_Price_Book_Entries' in usd), 'lookup copy failed'
@@ -65,6 +67,9 @@ v = v[:i] + usd + conv + v[i:]
 VAR = ('<variables><collection>false</collection><dataType>Text</dataType><decimalPlaces>2</decimalPlaces>'
        '<description>Constant_UnitPrice_MB_USD_Price_Book_Entries_LP</description><input>false</input>'
        '<name>Constant_UnitPrice_MB_USD_Price_Book_Entries_LP</name><output>false</output><type>Constant</type><value>UnitPrice</value></variables>')
+if os.environ.get('FX_CUR_PARAM') == 'BaseCurrency' and '<name>BaseCurrency</name>' not in v:
+    j = v.index('<variables>'); v = v[:j] + ('<variables><collection>false</collection><dataType>Text</dataType><decimalPlaces>2</decimalPlaces><description>Base price list currency</description>'
+        '<input>false</input><name>BaseCurrency</name><output>false</output><type>Constant</type><value>USD</value></variables>') + v[j:]
 if not STD and 'Constant_UnitPrice_MB_USD_Price_Book_Entries_LP</name>' not in v:
     j = v.index('<variables>'); v = v[:j] + VAR + v[j:]
 first = x.index(vers[0]); last = x.rindex(vers[-1]) + len(vers[-1])
