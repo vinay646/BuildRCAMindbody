@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Read-only: was dev pricing failing before today's FX changes? recent error logs and last successfully priced quotes
-sf data query -q "SELECT CreatedDate, PrimaryRecord.Name, ErrorCode, ErrorMessage FROM RevenueTransactionErrorLog ORDER BY CreatedDate DESC LIMIT 12" --target-org target --json | jq -r '.result.records[]? | "\(.CreatedDate) \(.PrimaryRecord.Name // "") \(.ErrorCode // "") \(.ErrorMessage // "" | .[0:160])"'
-sf data query -q "SELECT QuoteNumber, Name, CalculationStatus, LastModifiedDate FROM Quote WHERE CalculationStatus = 'Completed' ORDER BY LastModifiedDate DESC LIMIT 5" --target-org target --json | jq -r '.result.records[]? | "\(.LastModifiedDate) \(.QuoteNumber) \(.Name) \(.CalculationStatus)"'
-sf data query -q "SELECT CalculationStatus, COUNT(Id) n FROM Quote WHERE LastModifiedDate = LAST_N_DAYS:20 GROUP BY CalculationStatus" --target-org target --json | jq -c '[.result.records[]? | [.CalculationStatus, .n]]'
+# Read-only-ish: reprice an older USD test quote and the FX GBP quote now
+API="/services/data/v$ORG_API"
+try() { sf api request rest "$API/connect/rev/sales-transaction/actions/place" --method POST --body "{\"pricingPref\":\"Force\",\"catalogRatesPref\":\"Skip\",\"configurationPref\":{\"configurationMethod\":\"Skip\"},\"taxPref\":\"Skip\",\"graph\":{\"graphId\":\"d\",\"records\":[{\"referenceId\":\"q\",\"record\":{\"attributes\":{\"type\":\"Quote\",\"method\":\"PATCH\",\"id\":\"$1\"},\"Description\":\"diag\"}}]}}" --target-org target 2>&1 | jq -c '{isSuccess, e: .errorResponse[0].message}'; }
+for n in "P02 Pricing Test" "FX Test GBP"; do Q=$(sf data query -q "SELECT Id FROM Quote WHERE Name = '$n' ORDER BY CreatedDate DESC LIMIT 1" --target-org target --json | jq -r '.result.records[0].Id'); echo "$n $Q: $(try $Q)"; done
+sf data query -q "SELECT Id, QuoteNumber, CalculationStatus, LastModifiedDate, CreatedBy.Name FROM Quote WHERE LastModifiedDate = TODAY ORDER BY LastModifiedDate DESC LIMIT 8" --target-org target --json | jq -r '.result.records[]? | "\(.LastModifiedDate) \(.QuoteNumber) \(.CalculationStatus) \(.CreatedBy.Name)"'
