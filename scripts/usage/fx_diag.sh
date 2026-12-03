@@ -1,13 +1,27 @@
 #!/usr/bin/env bash
-# Read-only-ish: USD lookup table rows / status; reprice FX GBP quote and show line pricing fields
+# CHANGES dev (diagnosis): variant steps, reprice GBP quote 00000414, read list price, revert.  V1 rate only: ListPrice x MbFxRate.  V2 USD lookup only: ListPrice = MbFxUsdPrice
 API="/services/data/v$ORG_API"
-sf data query -q "SELECT DeveloperName, Status, LastSyncDate FROM DecisionTable WHERE DeveloperName = 'MB_USD_Price_Book_Entries'" --target-org target 2>&1 | tail -3
-DT=$(sf data query -q "SELECT Id FROM DecisionTable WHERE DeveloperName = 'MB_USD_Price_Book_Entries'" --target-org target --json | jq -r '.result.records[0].Id')
-P=$(sf data query -q "SELECT Product2Id, ProductSellingModelId FROM PricebookEntry WHERE Product2.ProductCode = 'MB-ULT' AND Pricebook2.Name = 'North America & Asia (USD)' AND ProductSellingModel.Name = 'Term Monthly'" --target-org target --json | jq -c '.result.records[0]')
-B=$(sf data query -q "SELECT Id FROM Pricebook2 WHERE Name = 'North America & Asia (USD)'" --target-org target --json | jq -r '.result.records[0].Id')
-body=$(jq -nc --argjson p "$P" --arg b "$B" '{conditions: [{fieldName: "Product2Id", value: $p.Product2Id}, {fieldName: "Pricebook2Id", value: $b}, {fieldName: "ProductSellingModelId", value: $p.ProductSellingModelId}]}')
-echo "DT LOOKUP: $(sf api request rest "$API/connect/business-rules/decision-table/$DT" --method POST --body "$body" --target-org target 2>&1 | tr -d '\n' | head -c 600)"
-echo "STD DT LOOKUP: $(sf api request rest "$API/connect/business-rules/decision-table/0lDhm00000017XREAY" --method POST --body "$(echo $body | jq -c '.conditions += [{fieldName: "CurrencyIsoCode", value: "USD"}]')" --target-org target 2>&1 | tr -d '\n' | head -c 400)"
-Q=$(sf data query -q "SELECT Id FROM Quote WHERE Name = 'FX Test GBP' ORDER BY CreatedDate DESC LIMIT 1" --target-org target --json | jq -r '.result.records[0].Id')
-sf data query -q "SELECT ListPrice, UnitPrice, NetUnitPrice, TotalPrice, PricebookEntry.UnitPrice, Discount FROM QuoteLineItem WHERE QuoteId = '$Q'" --target-org target 2>&1 | tail -3
-sf data query -q "SELECT FIELDS(STANDARD) FROM QuoteLinePriceAdjustment WHERE QuoteLineItem.QuoteId = '$Q' LIMIT 10" --target-org target --json | jq -c '[.result.records[]? | {Name, AdjustmentSource, AdjustmentType, AdjustmentValue, AdjustmentAmountScope}]'
+Q=$(sf data query -q "SELECT Id FROM Quote WHERE QuoteNumber = '00000414'" --target-org target --json | jq -r '.result.records[0].Id')
+chk() { sf api request rest "$API/connect/rev/sales-transaction/actions/place" --method POST --body "{\"pricingPref\":\"Force\",\"catalogRatesPref\":\"Skip\",\"configurationPref\":{\"configurationMethod\":\"Skip\"},\"taxPref\":\"Skip\",\"graph\":{\"graphId\":\"d\",\"records\":[{\"referenceId\":\"q\",\"record\":{\"attributes\":{\"type\":\"Quote\",\"method\":\"PATCH\",\"id\":\"$Q\"},\"Description\":\"diag $RANDOM\"}}]}}" --target-org target 2>&1 | jq -c '{isSuccess}'; sleep 8
+  sf data query -q "SELECT ListPrice, UnitPrice, NetUnitPrice FROM QuoteLineItem WHERE QuoteId = '$Q'" --target-org target --json | jq -c '[.result.records[] | del(.attributes)]'; }
+echo "current (full FX steps live): $(chk)"
+./scripts/usage/fx_pp_apply.sh >/dev/null 2>&1; echo
+T=$(mktemp -d)
+run() { echo "######## $1"; ( cd $T; rm -rf p; sf project generate --name p >/dev/null 2>&1; cd p
+  sf project retrieve start --metadata "ExpressionSetDefinition:RLM_DefaultPricingProcedure" --target-org target --json >/dev/null 2>&1
+  F=$(find . -name 'RLM_DefaultPricingProcedure.expressionSetDefinition-meta.xml' | head -1); mkdir -p d/expressionSetDefinition
+  python3 "$OLDPWD/scripts/usage/py/$2" "$F" d/expressionSetDefinition/RLM_DefaultPricingProcedure.expressionSetDefinition-meta.xml
+  VID=$(sf data query -q "SELECT Id FROM ExpressionSetVersion WHERE ExpressionSet.ApiName = 'RLM_DefaultPricingProcedure' AND IsActive = true" --target-org target --json | jq -r '.result.records[0].Id')
+  sf data update record --sobject ExpressionSetVersion --record-id $VID --values 'IsActive=false' --target-org target --json >/dev/null
+  sf project deploy start --source-dir d --target-org target --wait 30 --json | jq -c '{s: .result.status, e: [.result.details.componentFailures? | if type=="array" then .[] else . end | select(.!=null) | .problem]}'
+  sf data update record --sobject ExpressionSetVersion --record-id $VID --values 'IsActive=true' --target-org target --json | jq -c '{activate: .status}'
+  sf api request rest "$API/connect/core-pricing/sync/syncData" --target-org target >/dev/null 2>&1 ); sleep 15; }
+export FX_USD_BOOK=$(sf data query -q "SELECT Id FROM Pricebook2 WHERE Name = 'North America & Asia (USD)'" --target-org target --json | jq -r ".result.records[0].Id")
+export FX_DT_ID=$(sf data query -q "SELECT Id FROM DecisionTable WHERE DeveloperName = 'MB_USD_Price_Book_Entries'" --target-org target --json | jq -r '.result.records[0].Id')
+run "revert" fx_pp_revert.py
+FX_ONLY=conv FX_FILTER_TAG=MbFxRate FX_NO_RATE=1 FX_FORMULA='ROUND(ListPrice * MbFxRate, 2)' run "V1 rate only" fx_pp_patch.py; echo "V1 (expect 429 x 0.751313 = 322.31): $(chk)"
+run "revert" fx_pp_revert.py
+FX_NO_RATE=1 FX_FORMULA='MbFxUsdPrice' run "V2 USD lookup only" fx_pp_patch.py; echo "V2 (expect 499): $(chk)"
+run "revert" fx_pp_revert.py
+FX_STD_DT=1 FX_NO_RATE=1 FX_FORMULA='MbFxUsdPrice' run "V3 USD lookup with standard table" fx_pp_patch.py; echo "V3 (std table, expect 499 or none): $(chk)"
+run "revert" fx_pp_revert.py; echo "final (no FX steps): $(chk)"

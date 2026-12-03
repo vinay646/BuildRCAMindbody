@@ -43,7 +43,7 @@ G = 'MindbodyFxConversion'
 conv = (f"<steps><hasNestedExplainability>false</hasNestedExplainability><label>Mindbody FX – convert USD list price to quote currency</label><name>{G}</name>"
   f"<resultIncluded>false</resultIncluded><sequenceNumber>{seq + 2}</sequenceNumber>{FL}<stepType>ListGroup</stepType></steps>"
   + (f"<steps><advancedCondition><conditionLogic>1</conditionLogic>" if os.environ.get("FX_NO_RATE") else f"<steps><advancedCondition><conditionLogic>1 AND 2 AND 3</conditionLogic>")
-  + f"<criteria><operator>IsNotNull</operator><sequenceNumber>1</sequenceNumber><sourceFieldName>MbFxUsdPrice</sourceFieldName></criteria>"
+  + f"<criteria><operator>IsNotNull</operator><sequenceNumber>1</sequenceNumber><sourceFieldName>{os.environ.get('FX_FILTER_TAG', 'MbFxUsdPrice')}</sourceFieldName></criteria>"
   + ("" if os.environ.get("FX_NO_RATE") else "<criteria><operator>IsNotNull</operator><sequenceNumber>2</sequenceNumber><sourceFieldName>MbFxRate</sourceFieldName></criteria>"
   "<criteria><operator>GreaterThan</operator><sequenceNumber>3</sequenceNumber><sourceFieldName>MbFxRate</sourceFieldName><value>0</value><valueType>Literal</valueType></criteria>") +
   f"</advancedCondition><hasNestedExplainability>false</hasNestedExplainability><label>Filter lines with a USD price and a quote exchange rate</label>"
