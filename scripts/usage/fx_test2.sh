@@ -10,7 +10,7 @@ CON=$(q "SELECT Id FROM Contact WHERE AccountId = '$ACC' LIMIT 1" | jq -r '.[0].
 [ -z "$CON" ] && CON=$(sf data create record -s Contact -v "LastName='FX Tester' AccountId=$ACC" --target-org target --json | jq -r .result.id)
 TODAY=$(date -u +%Y-%m-%d); END=$(date -u -d '+12 months -1 day' +%Y-%m-%d)
 quote() { local CUR=$1 PB=$2; OPP=$(sf data create record -s Opportunity -v "Name='FX Test $CUR' AccountId=$ACC StageName=Prospecting CloseDate=$TODAY Pricebook2Id=$PB CurrencyIsoCode=$CUR" --target-org target --json | jq -r '.result.id // .message')
-  sf data create record -s Quote -v "Name='FX Test $CUR' OpportunityId=$OPP Pricebook2Id=$PB BillToContactId=$CON StartDate=$TODAY" --target-org target --json | jq -r '.result.id // .message'; }
+  sf data create record -s Quote -v "Name='FX Test $CUR' OpportunityId=$OPP Pricebook2Id=$PB BillToContactId=$CON StartDate=$TODAY RLM_TermMonths__c=12" --target-org target --json | jq -r '.result.id // .message'; }
 addline() { local QU=$1 E=$2 P=$3; B=$(jq -nc --arg id "$QU" --arg p "$P" --arg e "$E" --arg s "$TODAY" --arg en "$END" '{pricingPref: "Force", catalogRatesPref: "Skip", configurationPref: {configurationMethod: "Skip"}, taxPref: "Skip",
     graph: {graphId: "fx", records: [{referenceId: "q1", record: {attributes: {type: "Quote", method: "PATCH", id: $id}, Description: "FX test"}},
       {referenceId: "l1", record: {attributes: {type: "QuoteLineItem", method: "POST"}, QuoteId: "@{q1.id}", Product2Id: $p, PricebookEntryId: $e, Quantity: 1, StartDate: $s, EndDate: $en, PeriodBoundary: "Anniversary", BillingFrequency: "Monthly"}}]}}')
