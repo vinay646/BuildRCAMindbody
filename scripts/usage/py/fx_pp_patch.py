@@ -6,7 +6,7 @@
 Usage: fx_pp_patch.py <retrieved file> <out file>"""
 import sys, re
 src, out = sys.argv[1], sys.argv[2]
-x = open(src).read()
+x = re.sub(r'>\s+<', '><', open(src).read())
 vers = re.findall(r'<versions>.*?</versions>', x, re.S)
 act = [v for v in vers if '<status>Active</status>' in v][0]
 n = re.search(r'<versionNumber>(\d+)</versionNumber>', act).group(1)
