@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# CHANGES the org: deploys the MB USD Price Book Entries decision table, adds the FX steps to the active pricing procedure,
+# CHANGES the org: deploys the MB USD PBE decision table, adds the FX steps to the active pricing procedure,
 # checks pricing on a quote; if pricing fails it removes the FX steps again (auto-rollback).
 set -uo pipefail
 R=$(pwd); API="/services/data/v$ORG_API"
 q() { sf data query --query "$1" --target-org target --json | jq -c '[.result.records[]? | del(.attributes)]'; }
-echo "== decision table"; [ -n "$(sf data query -q "SELECT Id FROM DecisionTable WHERE DeveloperName = 'MB_USD_Price_Book_Entries'" --target-org target --json | jq -r ".result.records[0].Id // empty")" ] || sf project deploy start --source-dir deploy/fx-dt --target-org target --wait 30 --json | jq -c '{s: .result.status, e: [.result.details.componentFailures? | if type=="array" then .[] else . end | select(.!=null) | .problem]}'
-export FX_DT_ID=$(q "SELECT Id FROM DecisionTable WHERE DeveloperName = 'MB_USD_Price_Book_Entries'" | jq -r '.[0].Id'); echo "dt $FX_DT_ID"
+echo "== decision table"; [ -n "$(sf data query -q "SELECT Id FROM DecisionTable WHERE DeveloperName = 'MB_USD_PBE'" --target-org target --json | jq -r ".result.records[0].Id // empty")" ] || sf project deploy start --source-dir deploy/fx-dt --target-org target --wait 30 --json | jq -c '{s: .result.status, e: [.result.details.componentFailures? | if type=="array" then .[] else . end | select(.!=null) | .problem]}'
+export FX_DT_ID=$(q "SELECT Id FROM DecisionTable WHERE DeveloperName = 'MB_USD_PBE'" | jq -r '.[0].Id'); echo "dt $FX_DT_ID"
 [ "$FX_DT_ID" = null ] && exit 1
-sf api request rest "$API/actions/standard/refreshDecisionTable" --method POST --body "{\"inputs\":[{\"DecisionTableApiName\":\"MB_USD_Price_Book_Entries\"}]}" --target-org target 2>&1 | tr -d '\n' | head -c 300; echo
+sf api request rest "$API/actions/standard/refreshDecisionTable" --method POST --body "{\"inputs\":[{\"DecisionTableApiName\":\"MB_USD_PBE\"}]}" --target-org target 2>&1 | tr -d '\n' | head -c 300; echo
 sleep 20
 run_pp() { T=$(mktemp -d); cd $T; sf project generate --name p >/dev/null 2>&1; cd p
   sf project retrieve start --metadata "ExpressionSetDefinition:RLM_DefaultPricingProcedure" --target-org target --json >/dev/null 2>&1
