@@ -4,7 +4,7 @@
 set -uo pipefail
 R=$(pwd); API="/services/data/v$ORG_API"
 q() { sf data query --query "$1" --target-org target --json | jq -c '[.result.records[]? | del(.attributes)]'; }
-echo "== decision table"; sf project deploy start --source-dir deploy/fx-dt --target-org target --wait 30 --json | jq -c '{s: .result.status, e: [.result.details.componentFailures? | if type=="array" then .[] else . end | select(.!=null) | .problem]}'
+echo "== decision table"; [ -n "$(sf data query -q "SELECT Id FROM DecisionTable WHERE DeveloperName = 'MB_USD_Price_Book_Entries'" --target-org target --json | jq -r ".result.records[0].Id // empty")" ] || sf project deploy start --source-dir deploy/fx-dt --target-org target --wait 30 --json | jq -c '{s: .result.status, e: [.result.details.componentFailures? | if type=="array" then .[] else . end | select(.!=null) | .problem]}'
 export FX_DT_ID=$(q "SELECT Id FROM DecisionTable WHERE DeveloperName = 'MB_USD_Price_Book_Entries'" | jq -r '.[0].Id'); echo "dt $FX_DT_ID"
 [ "$FX_DT_ID" = null ] && exit 1
 sf api request rest "$API/actions/standard/refreshDecisionTable" --method POST --body "{\"inputs\":[{\"DecisionTableApiName\":\"MB_USD_Price_Book_Entries\"}]}" --target-org target 2>&1 | tr -d '\n' | head -c 300; echo
