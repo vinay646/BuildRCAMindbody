@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Quote exchange-rate pricing in the ACTIVE RLM_DefaultPricingProcedure version (in place), right after
-"Get base prices from price book":
+"""Quote exchange-rate pricing in the ACTIVE RLM_DefaultPricingProcedure version (in place), around "Get base prices from price book" (USD lookup before it, so discounts see the standard lookup last; conversion after it):
   1 Mindbody FX - get USD list price: same price book lookup (quote price book, quote currency) on the
     "MB Price Book Entries FX" table, reading the entry's USD List Price -> MbFxUsdPrice
   2 Mindbody FX - convert: lines with a USD List Price whose local List Price is 0 or blank get
@@ -20,7 +19,7 @@ def shift(mm):
     b = mm.group(0)
     if '<parentStep>' in b: return b
     m = re.search(r'<sequenceNumber>(\d+)</sequenceNumber>(<shouldExpos)', b)
-    if not m or int(m.group(1)) <= seq: return b
+    if not m or int(m.group(1)) < seq: return b
     return b[:m.start()] + f'<sequenceNumber>{int(m.group(1)) + 2}</sequenceNumber>' + m.group(2) + b[m.end():]
 v = re.sub(r'<steps>(?:(?!<steps>).)*?</steps>', shift, act, flags=re.S)
 CONST = 'Constant_USD_MB_PBE_FX_LP'
@@ -31,7 +30,7 @@ usd = lit('LookUpName', 'MB Price Book Entries FX', usd); usd = lit('LookUpId', 
 usd = lit('HideWaterfall', 'true', usd)
 usd = re.sub(r'(<name>ListPriceField</name><output>false</output><type>Parameter</type><value>)[^<]*', lambda m: m.group(1) + CONST, usd)
 usd = re.sub(r'(<name>ListPrice</name><output>true</output><type>Parameter</type><value>)ListPrice', r'\1MbFxUsdPrice', usd)
-usd = re.sub(r'<sequenceNumber>\d+</sequenceNumber>(<shouldExpos)', f'<sequenceNumber>{seq + 1}</sequenceNumber>\\1', usd, count=1)
+usd = re.sub(r'<sequenceNumber>\d+</sequenceNumber>(<shouldExpos)', f'<sequenceNumber>{seq}</sequenceNumber>\\1', usd, count=1)
 assert 'MB_PBE_FX' in usd and CONST in usd and 'MbFxUsdPrice' in usd and os.environ['FX_DT_ID'] in usd, 'lookup copy failed'
 FL = ('<shouldExposExecPathMsgOnly>true</shouldExposExecPathMsgOnly><shouldExposeConditionDetails>false</shouldExposeConditionDetails>'
       '<shouldShowExplExternally>false</shouldShowExplExternally>')
@@ -52,8 +51,10 @@ conv = (f"<steps><hasNestedExplainability>false</hasNestedExplainability><label>
   + "</customElement><description>Formula Based Pricing</description><hasNestedExplainability>false</hasNestedExplainability>"
   f"<label>List price = USD list price x quote exchange rate</label><name>{G}Formula</name><parentStep>{G}</parentStep>"
   f"<resultIncluded>false</resultIncluded><sequenceNumber>2</sequenceNumber>{FL}<stepType>BusinessKnowledgeModel</stepType></steps>")
-i = v.index(lp) + len(lp)
-v = v[:i] + usd + conv + v[i:]
+lp2 = re.sub(r'<sequenceNumber>\d+</sequenceNumber>(<shouldExpos)', f'<sequenceNumber>{seq + 1}</sequenceNumber>\\1', lp, count=1)
+lps = re.sub(r'<sequenceNumber>\d+</sequenceNumber>(<shouldExpos)', f'<sequenceNumber>{seq + 2}</sequenceNumber>\\1', lp, count=1)
+i = v.index(lps)
+v = v[:i] + usd + lp2 + conv + v[i + len(lps):]
 if f'<name>{CONST}</name>' not in v:
     j = v.index('<variables>')
     v = v[:j] + (f'<variables><collection>false</collection><dataType>Text</dataType><decimalPlaces>2</decimalPlaces><description>{CONST}</description>'
