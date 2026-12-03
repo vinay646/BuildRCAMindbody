@@ -16,13 +16,16 @@ for CUR in GBP EUR; do
   PBEID=$(echo "$PBE" | jq -r '.[0].Id'); PROD=$(echo "$PBE" | jq -r '.[0].Product2Id'); echo "== $CUR price book $PB, local entry price $(echo "$PBE" | jq -r '.[0].UnitPrice')"
   OPP=$(sf data create record -s Opportunity -v "Name='FX Test $CUR' AccountId=$ACC StageName=Prospecting CloseDate=$TODAY Pricebook2Id=$PB CurrencyIsoCode=$CUR" --target-org target --json | jq -r '.result.id // .message')
   QUOTE=$(sf data create record -s Quote -v "Name='FX Test $CUR' OpportunityId=$OPP Pricebook2Id=$PB BillToContactId=$CON StartDate=$TODAY RLM_TermMonths__c=12" --target-org target --json | jq -r '.result.id // .message')
-  sf data create record -s QuoteLineItem -v "QuoteId=$QUOTE Product2Id=$PROD PricebookEntryId=$PBEID Quantity=1 UnitPrice=1 StartDate=$TODAY EndDate=$END PeriodBoundary=Anniversary BillingFrequency=Monthly" --target-org target --json | jq -c '{status, message}'
+  ADD=$(jq -nc --arg id "$QUOTE" --arg p "$PROD" --arg e "$PBEID" --arg s "$TODAY" --arg en "$END" '{pricingPref: "Force", catalogRatesPref: "Skip", configurationPref: {configurationMethod: "Skip"}, taxPref: "Skip",
+    graph: {graphId: "fxadd", records: [{referenceId: "q1", record: {attributes: {type: "Quote", method: "PATCH", id: $id}, Description: "FX add line"}},
+      {referenceId: "l1", record: {attributes: {type: "QuoteLineItem", method: "POST"}, QuoteId: "@{q1.id}", Product2Id: $p, PricebookEntryId: $e, Quantity: 1, StartDate: $s, EndDate: $en, PeriodBoundary: "Anniversary", BillingFrequency: "Monthly"}}]}}')
+  echo "  add line: $(rest POST /connect/rev/sales-transaction/actions/place "$ADD" | jq -c '{isSuccess, errorResponse}')"; sleep 8
   LID=$(q "SELECT Id FROM QuoteLineItem WHERE QuoteId = '$QUOTE' LIMIT 1" | jq -r '.[0].Id')
   place() { RB=$(jq -nc --arg id "$QUOTE" --arg lid "$LID" --argjson h "$1" '{pricingPref: "Force", catalogRatesPref: "Skip", configurationPref: {configurationMethod: "Skip"}, taxPref: "Skip",
     graph: {graphId: "fx", records: [{referenceId: "q1", record: ({attributes: {type: "Quote", method: "PATCH", id: $id}} + $h)}, {referenceId: "l1", record: {attributes: {type: "QuoteLineItem", method: "PATCH", id: $lid}, Quantity: 1}}]}}')
     rest POST /connect/rev/sales-transaction/actions/place "$RB" | jq -c '{isSuccess, errorResponse}'; sleep 8; }
   place '{"Description": "FX reprice"}'
-  R=$(q "SELECT Quote.QuoteNumber, Quote.CurrencyIsoCode, Quote.MB_FX_Rate__c, ListPrice, UnitPrice, TotalPrice FROM QuoteLineItem WHERE Id = '$LID'"); echo "  RESULT $R"
+  R=$(q "SELECT Quote.QuoteNumber, Quote.CurrencyIsoCode, Quote.MB_FX_Rate__c, ListPrice, UnitPrice, NetUnitPrice, TotalPrice FROM QuoteLineItem WHERE Id = '$LID'"); echo "  RESULT $R"
   RATE=$(echo "$R" | jq -r '.[0].Quote.MB_FX_Rate__c'); LP=$(echo "$R" | jq -r '.[0].ListPrice')
   EXP=$(python3 -c "print(round($UP*$RATE,2))"); [ "$(python3 -c "print(abs($LP-$EXP)<0.011)")" = True ] && echo "  PASS list price $LP = $UP x $RATE" || echo "  FAIL list price $LP expected $EXP"
   place '{"MB_FX_Rate__c": 1.000000}'
