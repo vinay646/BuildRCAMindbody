@@ -21,9 +21,21 @@ for pb in $(q "SELECT Id FROM Pricebook2 WHERE IsActive = true" | jq -r '.[].Id'
   sf data update record -s Pricebook2 -i $pb -v "$v" --target-org target --json >/dev/null; done
 echo "$(q "SELECT Name, MB_FX_Source_Pricebook__r.Name FROM Pricebook2 WHERE IsActive = true" | jq -c '[.[] | "\(.Name) -> \(.MB_FX_Source_Pricebook__r.Name // "own USD entries")"]')"
 echo "== 3 fill USD List Price"
-q "SELECT Id FROM PricebookEntry WHERE CurrencyIsoCode != 'USD'" | jq -r '"Id,MB_USD_List_Price__c", (.[] | "\(.Id),")' > fill.csv; echo "entries: $(($(wc -l < fill.csv)-1))"
-sf data update bulk --sobject PricebookEntry --file fill.csv --wait 10 --target-org target --json 2>&1 | jq -c '{status, processed: .result.numberRecordsProcessed // .result.jobInfo.numberRecordsProcessed, failed: .result.numberRecordsFailed // .result.jobInfo.numberRecordsFailed, message}'
-echo "filled: $(q "SELECT CurrencyIsoCode c, COUNT(Id) n FROM PricebookEntry WHERE CurrencyIsoCode != 'USD' AND MB_USD_List_Price__c != null GROUP BY CurrencyIsoCode")  missing: $(q "SELECT Pricebook2.Name b, COUNT(Id) n FROM PricebookEntry WHERE CurrencyIsoCode != 'USD' AND MB_USD_List_Price__c = null GROUP BY Pricebook2.Name")"
+python3 - "$USD" <<'P'
+import json, subprocess, sys
+def q(s): return json.loads(subprocess.run(["sf","data","query","-q",s,"--target-org","target","--json"],capture_output=True,text=True).stdout)["result"]["records"]
+src = {b["Id"]: b["MB_FX_Source_Pricebook__c"] or b["Id"] for b in q("SELECT Id, MB_FX_Source_Pricebook__c FROM Pricebook2")}
+usd = {(e["Pricebook2Id"], e["Product2Id"], e["ProductSellingModelId"]): e["UnitPrice"] for e in q("SELECT Pricebook2Id, Product2Id, ProductSellingModelId, UnitPrice FROM PricebookEntry WHERE CurrencyIsoCode = 'USD'")}
+rows, miss = [], 0
+for e in q("SELECT Id, Pricebook2Id, Product2Id, ProductSellingModelId, MB_USD_List_Price__c FROM PricebookEntry WHERE CurrencyIsoCode != 'USD'"):
+    p = usd.get((src.get(e["Pricebook2Id"]), e["Product2Id"], e["ProductSellingModelId"]))
+    if p is None: miss += 1; continue
+    if e["MB_USD_List_Price__c"] != p: rows.append(f'{e["Id"]},{p}')
+open("fill.csv", "w").write("Id,MB_USD_List_Price__c\n" + "\n".join(rows) + "\n")
+print("entries to fill", len(rows), "without a USD source", miss)
+P
+[ "$(wc -l < fill.csv)" -gt 1 ] && sf data update bulk --sobject PricebookEntry --file fill.csv --wait 10 --target-org target --json 2>&1 | jq -c '{status, result: (.result | {numberRecordsProcessed, numberRecordsFailed}?), message}'
+echo "filled now: $(q "SELECT CurrencyIsoCode c, COUNT(Id) n FROM PricebookEntry WHERE CurrencyIsoCode != 'USD' AND MB_USD_List_Price__c != null GROUP BY CurrencyIsoCode" | jq -c '[.[] | "\(.c) \(.n)"]')"
 for c in $(q "SELECT IsoCode FROM CurrencyType WHERE IsActive = true AND IsCorporate = false" | jq -r '.[].IsoCode'); do
   rate=$(q "SELECT ConversionRate FROM DatedConversionRate WHERE IsoCode = '$c' AND StartDate <= TODAY AND NextStartDate > TODAY" | jq -r '.[0].ConversionRate // empty')
   [ -z "$rate" ] && rate=$(q "SELECT ConversionRate FROM CurrencyType WHERE IsoCode = '$c'" | jq -r '.[0].ConversionRate')
