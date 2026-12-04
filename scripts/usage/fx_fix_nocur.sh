@@ -12,7 +12,7 @@ deploy() { rm -rf d; mkdir -p d/expressionSetDefinition; cp "$1" d/expressionSet
   sf project deploy start --source-dir d --target-org target --wait 30 --json > pd.json 2>&1; jq -c '{status: .result.status, errors: [.result.details.componentFailures? | if type=="array" then .[] else . end | select(.!=null) | .problem]}' pd.json
   sf data update record --sobject ExpressionSetVersion --record-id $VID --values 'IsActive=true' --target-org target --json | jq -c '{reactivated: .status}'
   sf api request rest "$API/connect/core-pricing/sync/syncData" --target-org target >/dev/null 2>&1; sleep 20; grep -q '"status": *"Succeeded"' pd.json; }
-python3 "$R/scripts/usage/py/fx_pp_nocur.py" "$F" $T/new.xml || exit 1
+STEPS=Getbasepricesfrompricebook,MindbodyFXgetUSDlistprice python3 "$R/scripts/usage/py/fx_pp_nocur.py" "$F" $T/new.xml || exit 1
 diff <(tr -s ' \n' < $T/backup.xml) <(tr -s ' \n' < $T/new.xml) | head -30
 GBP=0Q0i80000009jKTCAY
 USDQ=$(q "SELECT Id FROM Quote WHERE CurrencyIsoCode = 'USD' AND Status = 'Draft' AND LineItemCount > 0 AND CalculationStatus IN ('CompletedWithPricing','CompletedWithTax') ORDER BY LastModifiedDate DESC LIMIT 1" | jq -r '.[0].Id')
