@@ -13,9 +13,10 @@ deploy() { rm -rf d; mkdir -p d/expressionSetDefinition; cp "$1" d/expressionSet
   sf data update record --sobject ExpressionSetVersion --record-id $VID --values 'IsActive=true' --target-org target --json >/dev/null
   sf api request rest "$API/connect/core-pricing/sync/syncData" --target-org target >/dev/null 2>&1; sleep 20; }
 G=0Q0i80000009jKTCAY
-for d in "MbFxRate * 1000" "MbFxUsdPrice + 0.01" "77"; do
+USQ=$(q "SELECT Id FROM Quote WHERE QuoteNumber = '00000553'" | jq -r ".[0].Id")
+for d in "77"; do
   DIAG="$d" python3 "$R/scripts/usage/py/fx_pp_diag.py" $T/backup.xml $T/diag.xml || continue
   deploy $T/diag.xml; r=$(try $G); sleep 8
-  echo "DIAG [$d] $r -> $(q "SELECT Product2.ProductCode, ListPrice, UnitPrice FROM QuoteLineItem WHERE QuoteId = '$G' AND ParentQuoteLineItemId = null")"
+  u=$(try $USQ); sleep 8; echo "DIAG [$d] gbp $r $(q "SELECT Product2.ProductCode, ListPrice, UnitPrice, NetUnitPrice FROM QuoteLineItem WHERE QuoteId = '$G' AND ParentQuoteLineItemId = null")"; echo "DIAG [$d] usd $u $(q "SELECT Product2.ProductCode, ListPrice, UnitPrice, NetUnitPrice FROM QuoteLineItem WHERE QuoteId = '$USQ' AND ParentQuoteLineItemId = null" | cut -c1-300)"
 done
-deploy $T/backup.xml; echo "RESTORED $(try $G)"
+deploy $T/backup.xml; echo "RESTORED $(try $G) $(try $USQ) usd total $(q "SELECT TotalPrice FROM Quote WHERE Id = '$USQ'")"
