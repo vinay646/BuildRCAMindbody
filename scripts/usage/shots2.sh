@@ -13,10 +13,11 @@ echo "ORDER $ORD"; OID=$(echo "$ORD" | jq -r .Id); QID=$(echo "$ORD" | jq -r .Qu
 echo "QUOTE $(q "SELECT QuoteNumber, Name, Status, GrandTotal, TotalPrice, Subtotal, Discount, CurrencyIsoCode, Billing_Frequency__c, RLM_TermMonths__c, LineItemCount, MB_FX_Rate__c FROM Quote WHERE Id = '$QID'")"
 echo "OPP $(q "SELECT Name, StageName, Amount, ARR__c, MRR__c, RLM_TermMonths__c, Location_count__c FROM Opportunity WHERE Id = '$OPP'")"
 echo "LINES $(q "SELECT Id, Product2.Name, Quantity, ListPrice, UnitPrice, Subtotal, Discount, TotalPrice, NetUnitPrice, StartDate, EndDate, BillingFrequency FROM QuoteLineItem WHERE QuoteId = '$QID' ORDER BY TotalPrice DESC")"
-QLI=$(q "SELECT Id FROM QuoteLineItem WHERE QuoteId = '$QID' ORDER BY Discount DESC NULLS LAST, TotalPrice DESC LIMIT 1" | jq -r '.[0].Id')
+QLI=$(q "SELECT Id, UnitPrice, NetUnitPrice, TotalPrice FROM QuoteLineItem WHERE QuoteId = '$QID' AND UnitPrice > 0 ORDER BY TotalPrice DESC" | jq -r '([.[] | select(.NetUnitPrice < .UnitPrice)] + .)[0].Id'); echo "QLI $QLI"
 AST=$(q "SELECT Id, Name, Account.Name, LifecycleStartDate, LifecycleEndDate, RenewalTerm, RenewalTermUnit, CurrentMrr FROM Asset WHERE AccountId IN ($ACCS) AND CurrentQuantity > 0 ORDER BY CurrentMrr DESC NULLS LAST LIMIT 1"); echo "ASSET $AST"; AID=$(echo "$AST" | jq -r '.[0].Id')
 CON=$(q "SELECT Id, ContractNumber, StartDate, EndDate, ContractTerm, Status FROM Contract WHERE AccountId IN ($ACCS) ORDER BY CreatedDate DESC LIMIT 1"); echo "CONTRACT $CON"; CTID=$(echo "$CON" | jq -r '.[0].Id // empty')
-BS=$(q "SELECT Id, Name, Status, TotalAmount, BillingPeriodAmount, BillingTreatmentItem.Name FROM BillingSchedule WHERE ReferenceEntityId = '$OID' ORDER BY TotalAmount DESC LIMIT 1"); echo "BILLSCHED $BS"; BSID=$(echo "$BS" | jq -r '.[0].Id // empty')
+OIDS=$(q "SELECT Id FROM Order WHERE AccountId IN ($ACCS)" | jq -r '[.[].Id] | map("\u0027"+.+"\u0027") | join(",")')
+BS=$(q "SELECT Id, Name, Status, TotalAmount, BillingPeriodAmount, ReferenceEntityId, BillingTreatmentItem.Name FROM BillingSchedule WHERE ReferenceEntityId IN ($OIDS) ORDER BY TotalAmount DESC LIMIT 1"); echo "BILLSCHED $BS"; BSID=$(echo "$BS" | jq -r '.[0].Id // empty')
 
 echo "INVLINES $(q "SELECT Name, Product.Name, Quantity, ChargeAmount, TaxAmount, LineAmount FROM InvoiceLine WHERE InvoiceId = '$IID' LIMIT 8" 2>/dev/null)"
 jq -n --arg hq "$HQ" --arg c "$CID" --arg o "$OPP" --arg q "$QID" --arg l "$QLI" --arg or "$OID" --arg as "$AID" --arg ct "$CTID" --arg b "$BSID" --arg i "$IID" --arg oa "$OACC" '[
