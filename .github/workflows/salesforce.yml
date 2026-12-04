@@ -407,6 +407,14 @@ jobs:
           elif [ "$DEPLOY_PATH" = "check-product" ]; then ./scripts/run-apex.sh scripts/usage/check_product.apex "Usage product setup" || true
           else ./scripts/usage/usage_summary.sh; fi
 
+      - name: Upload screenshots
+        if: always() && env.ACTION == 'usage-summary'
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: shots
+          if-no-files-found: ignore
+
       - name: Explore usage setup
         if: env.ACTION == 'explore-usage'
         run: |
