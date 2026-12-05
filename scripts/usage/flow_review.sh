@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Read-only: retrieve all active flows and dump the ones about billing arrangements or location count (start, lookups, decisions, creates, updates, assignments)
 T=$(mktemp -d); cd $T; sf project generate --name p >/dev/null 2>&1; cd p
-NAMES=$(sf data query -q "SELECT ApiName FROM FlowDefinitionView WHERE IsActive = true OR ApiName LIKE '%Billing%' OR ApiName LIKE '%Location%'" --target-org target --json | jq -r '[.result.records[].ApiName | "Flow:" + .] | join(" ")')
+NAMES=$(sf data query -q "SELECT ApiName FROM FlowDefinitionView WHERE IsActive = true" --target-org target --json | jq -r '[.result.records[].ApiName | "Flow:" + .] | join(" ")') Flow:Update_Billing_schedule_groups_with_billing_arrangements
 sf project retrieve start --metadata $NAMES --target-org target --json >/dev/null 2>&1
 for f in $(grep -l -i -E "BillingArrangement|Location_count__c|Locationcount|Recal__c" force-app/main/default/flows/*.flow-meta.xml); do
   echo "=================== FLOW $(basename $f .flow-meta.xml) status=$(grep -o '<status>[^<]*' $f | head -1 | cut -c9-)"
