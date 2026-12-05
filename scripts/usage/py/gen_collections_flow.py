@@ -82,7 +82,7 @@ create("Create_Items", "Create collection plan items", "cItems", "Get_Plans_For_
 # 5. risk profile from overdue balance and aging
 lookup("Get_Plans_For_Risk", "Get open plans to set risk", "CollectionPlan", [("AccountId", "In", E("cAccountIds")), ("IsClosed", "EqualTo", "<booleanValue>false</booleanValue>")], "Loop_Risk_Plans")
 loop("Loop_Risk_Plans", "Each open plan", "Get_Plans_For_Risk", "Is_Strategic", "Any_Risk_Updates")
-decision("Is_Strategic", "Strategic plan (set by a person)?", [("Yes", "and", [cond("Loop_Risk_Plans.OverdueRiskIndicator", "EqualTo", "lit:Strategic")], "Keep_Strategic")], "Reset_Totals")
+decision("Is_Strategic", "Strategic plan (set by a person)?", [("Yes", "or", [cond("Loop_Risk_Plans.OverdueRiskIndicator", "EqualTo", "lit:Strategic"), cond("Loop_Risk_Plans.CollectionPlanSegment", "EqualTo", "lit:Strategic")], "Keep_Strategic")], "Reset_Totals")
 assign("Keep_Strategic", "Keep Strategic risk unchanged", [("cPlansToUpdate", "Add", E("Loop_Risk_Plans"))], "Loop_Risk_Plans")
 assign("Reset_Totals", "Reset totals", [("vOverdue", "Assign", N(0)), ("vMaxDays", "Assign", N(0))], "Loop_Risk_Invoices")
 loop("Loop_Risk_Invoices", "Each invoice", "Get_Invoices", "Same_Account", "Risk_Level")
