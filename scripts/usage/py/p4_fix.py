@@ -2,13 +2,17 @@
 """CHANGES the org: Phase 4 fixes – queue assignment on manual steps (with allocation type), decision step + dependencies, unlink original workspace groups (curl DELETE)."""
 import json, subprocess, os
 API = f"/services/data/v{os.environ.get('ORG_API','62.0')}"
-org = json.loads(subprocess.run(["sf", "org", "display", "--target-org", "target", "--json"], capture_output=True, text=True).stdout)["result"]
-TOK, URL = org["accessToken"], org["instanceUrl"]
 def http(m, p, b=None):
-    a = ["curl", "-s", "-X", m, "-H", f"Authorization: Bearer {TOK}", "-H", "Content-Type: application/json", URL + API + p, "-w", "\n%{http_code}"]
-    if b is not None: a += ["--data", json.dumps(b)]
-    out = subprocess.run(a, capture_output=True, text=True).stdout.rsplit("\n", 1)
-    return out[-1], out[0][:300]
+    if m == "DELETE":
+        o, i = p.split("/")[2], p.split("/")[3]
+        r = json.loads(subprocess.run(["sf", "data", "delete", "record", "--sobject", o, "--record-id", i, "--target-org", "target", "--json"], capture_output=True, text=True).stdout or "{}")
+        return ("204" if r.get("status") == 0 else "400"), str(r.get("message", ""))[:300]
+    a = ["sf", "api", "request", "rest", API + p, "--method", m, "--target-org", "target"] + (["--body", json.dumps(b)] if b is not None else [])
+    out = subprocess.run(a, capture_output=True, text=True).stdout.strip()
+    try: j = json.loads(out) if out else {}
+    except Exception: return "500", out[:300]
+    if isinstance(j, list) and j and j[0].get("errorCode"): return "400", out[:300]
+    return "200", out[:300]
 def q(s): return [{k: v for k, v in x.items() if k != "attributes"} for x in json.loads(subprocess.run(["sf", "data", "query", "--query", s, "--target-org", "target", "--json"], capture_output=True, text=True).stdout).get("result", {}).get("records", [])]
 CLONE, ORIG, LOWMED, HIGH = "16hi80000007hg9AAA", "16hi80000007XVVAA2", "13oi8000000213FAAQ", "13oi8000000213GAAQ"
 Q = {g["Name"]: g["Id"] for g in q("SELECT Id, Name FROM Group WHERE Type = 'Queue' AND Name LIKE 'Collections%'")}
