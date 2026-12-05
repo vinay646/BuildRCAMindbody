@@ -33,20 +33,15 @@ type Quote {
     message(lineitems[Starter] > 0 && lineitems[BrandedApp] > 0,
         "Starter can't add Branded app – choose Accelerate or Ultimate.", "Error");
 
-    // CR-01: one tier per location = one plan per quote (the quote's account is the location)
-    constraint(lineitems[Starter] + lineitems[Accelerate] + lineitems[Ultimate] + lineitems[Enterprise] <= 1,
-        "Only one plan (Starter, Accelerate, Ultimate or Enterprise) per quote – quote each location on its own account.");
+    // CR-01: one plan type per quote; quantity (number of locations) may be more than 1
+    constraint(!(lineitems[Starter] > 0 && lineitems[Accelerate] > 0), "Only one plan (Starter, Accelerate, Ultimate or Enterprise) per quote – Starter and Accelerate can't be combined.");
+    constraint(!(lineitems[Starter] > 0 && lineitems[Ultimate] > 0), "Only one plan (Starter, Accelerate, Ultimate or Enterprise) per quote – Starter and Ultimate can't be combined.");
+    constraint(!(lineitems[Starter] > 0 && lineitems[Enterprise] > 0), "Only one plan (Starter, Accelerate, Ultimate or Enterprise) per quote – Starter and Enterprise can't be combined.");
+    constraint(!(lineitems[Accelerate] > 0 && lineitems[Ultimate] > 0), "Only one plan (Starter, Accelerate, Ultimate or Enterprise) per quote – Accelerate and Ultimate can't be combined.");
+    constraint(!(lineitems[Accelerate] > 0 && lineitems[Enterprise] > 0), "Only one plan (Starter, Accelerate, Ultimate or Enterprise) per quote – Accelerate and Enterprise can't be combined.");
+    constraint(!(lineitems[Ultimate] > 0 && lineitems[Enterprise] > 0), "Only one plan (Starter, Accelerate, Ultimate or Enterprise) per quote – Ultimate and Enterprise can't be combined.");
 
-    // CFG-13: no duplicate product per Ship-To = per quote. Tiers are covered by CR-01; add-ons sit in the
-    // bundles (max 1); hardware and services may repeat (quantity). Recurring and usage products once only:
-    constraint(lineitems[MindbodyPayments] <= 1, "Mindbody Payments is already on this quote – add it once per location.");
-    constraint(lineitems[TechnicalAccountManagement] <= 1, "Technical Account Management is already on this quote – add it once per location.");
-    constraint(lineitems[MarketplaceFee] <= 1, "Marketplace new-client fee is already on this quote – add it once per location.");
-    constraint(lineitems[SmsOverage] <= 1, "SMS overage is already on this quote – add it once per location.");
-
-    // CR-07: one Branded app per brand – once per quote here (across a brand's quotes: checked on assets, phase 6)
-    constraint(lineitems[BrandedApp] <= 1,
-        "Branded app is sold once per brand – keep one Branded app.");
+    // Quantity limits (max 1 per quote) removed: quantity may be more than 1
 
     // Catalog guidance (Browse Products): grey out add-ons the tier on the quote cannot take
     rule(lineitems[Starter] > 0, "disable", "relation", "lineitems", "type", "AiConcierge",
