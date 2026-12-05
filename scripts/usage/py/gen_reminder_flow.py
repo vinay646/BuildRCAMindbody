@@ -22,8 +22,8 @@ def lookup(n, label, obj, filters, nxt, first=True, logic="and"):
 def loop(n, label, coll, nxt, done):
     el.append(("loops", f"<loops><name>{n}</name><label>{label}</label>{pos()}<collectionReference>{coll}</collectionReference><iterationOrder>Asc</iterationOrder><nextValueConnector><targetReference>{nxt}</targetReference></nextValueConnector><noMoreValuesConnector><targetReference>{done}</targetReference></noMoreValuesConnector></loops>"))
 
-lookup("Get_Step", "Get the orchestration step", "FulfillmentStep", [("Id", "EqualTo", E("fStepId"))], "Get_Orchestration_Plan")
-lookup("Get_Orchestration_Plan", "Get the orchestration plan", "FulfillmentPlan", [("Id", "EqualTo", E("Get_Step.FulfillmentPlanId"))], "Get_Collection_Plan")
+lookup("Get_Step", "Get the orchestration step", "FulfillmentStep", [("Id", "EqualTo", E("fAnyId"))], "Get_Orchestration_Plan")
+lookup("Get_Orchestration_Plan", "Get the orchestration plan", "FulfillmentPlan", [("Id", "EqualTo", E("fOrchPlanId"))], "Get_Collection_Plan")
 lookup("Get_Collection_Plan", "Get the collection plan", "CollectionPlan", [("Id", "EqualTo", E("fCollectionPlanId"))], "Plan_Found")
 decision("Plan_Found", "Collection plan found?", [("No", "and", [cond("Get_Collection_Plan", "IsNull", B(True))], "Result_No_Plan")], "Get_Step_Definition")
 lookup("Get_Step_Definition", "Get the step definition", "FulfillmentStepDefinition", [("Id", "EqualTo", E("Get_Step.FulfillmentStepDefinitionId"))], "Get_Step_Group")
@@ -49,15 +49,17 @@ for n, txt, nxt in [("Result_No_Plan", "Failed: no collection plan found for thi
     assign(n, txt, [("Result", "Assign", S(txt))], nxt)
 assign("Result_Not_Sent", "Email not sent", [("Result", "Assign", E("fNotSent"))], "Raise_Failure")
 # deliberate fault so DRO retries / routes to fallout: create an item without its required plan
-el.append(("recordCreates", f"<recordCreates><name>Raise_Failure</name><label>Raise failure (email not sent)</label>{pos()}<inputAssignments><field>InvoiceId</field><value>{E('Get_Items[0].InvoiceId') if False else S('')}</value></inputAssignments><object>CollectionPlanItem</object></recordCreates>"))
+el.append(("recordCreates", f"<recordCreates><name>Raise_Failure</name><label>Raise failure (shows the reason)</label>{pos()}<inputAssignments><field>Subject</field><value>{E('Result')}</value></inputAssignments><inputAssignments><field>WhatId</field><value>{E('fDiag')}</value></inputAssignments><object>Task</object></recordCreates>"))
 
 def var(n, t, coll=False, inp=False, out=False, obj=None, default=None):
     d = f"<value>{default}</value>" if default else ""
     return f"<variables><name>{n}</name><dataType>{t}</dataType><isCollection>{'true' if coll else 'false'}</isCollection><isInput>{'true' if inp else 'false'}</isInput><isOutput>{'true' if out else 'false'}</isOutput>{f'<objectType>{obj}</objectType>' if obj else ''}{d}</variables>"
-vars_ = [var("FulfillmentStepId", "String", inp=True), var("StepId", "String", inp=True), var("TemplateName", "String", inp=True), var("DryRun", "Boolean", inp=True, default=B(False)),
+vars_ = [var("FulfillmentStepId", "String", inp=True), var("StepId", "String", inp=True), var("recordId", "String", inp=True), var("FulfillmentPlanId", "String", inp=True), var("CollectionPlanId", "String", inp=True), var("TemplateName", "String", inp=True), var("DryRun", "Boolean", inp=True, default=B(False)),
          var("Result", "String", out=True), var("cItemIds", "String", True), var("cInvoiceIds", "String", True)]
-forms = ("<formulas><name>fStepId</name><dataType>String</dataType><expression>IF(ISBLANK({!FulfillmentStepId}), {!StepId}, {!FulfillmentStepId})</expression></formulas>"
-         "<formulas><name>fCollectionPlanId</name><dataType>String</dataType><expression>{!Get_Orchestration_Plan.SourceIdentifier}</expression></formulas>"
+forms = ("<formulas><name>fAnyId</name><dataType>String</dataType><expression>BLANKVALUE({!FulfillmentStepId}, BLANKVALUE({!StepId}, BLANKVALUE({!recordId}, BLANKVALUE({!FulfillmentPlanId}, {!CollectionPlanId}))))</expression></formulas>"
+         "<formulas><name>fOrchPlanId</name><dataType>String</dataType><expression>IF(NOT(ISBLANK({!Get_Step.FulfillmentPlanId})), {!Get_Step.FulfillmentPlanId}, {!fAnyId})</expression></formulas>"
+         "<formulas><name>fCollectionPlanId</name><dataType>String</dataType><expression>IF(NOT(ISBLANK({!Get_Orchestration_Plan.SourceIdentifier})), {!Get_Orchestration_Plan.SourceIdentifier}, {!fAnyId})</expression></formulas>"
+         "<formulas><name>fDiag</name><dataType>String</dataType><expression>&quot;DUNNING_DIAG step=&quot; &amp; {!FulfillmentStepId} &amp; &quot; stepId=&quot; &amp; {!StepId} &amp; &quot; recordId=&quot; &amp; {!recordId} &amp; &quot; planId=&quot; &amp; {!FulfillmentPlanId} &amp; &quot; cpId=&quot; &amp; {!CollectionPlanId} &amp; &quot; | &quot; &amp; {!Result}</expression></formulas>"
          "<formulas><name>fTemplate</name><dataType>String</dataType><expression>IF(ISBLANK({!TemplateName}), {!Get_Step.CustomConfigParameter}, {!TemplateName})</expression></formulas>"
          "<formulas><name>fWrongRiskGroup</name><dataType>Boolean</dataType><expression>AND(NOT(ISBLANK({!Get_Step_Group.Name})), CONTAINS({!Get_Step_Group.Name}, &quot;High&quot;) &lt;&gt; ISPICKVAL({!Get_Collection_Plan.OverdueRiskIndicator}, &quot;High&quot;))</expression></formulas>"
          "<formulas><name>fNotSent</name><dataType>String</dataType><expression>&quot;Dunning email not sent: &quot; &amp; {!Send_Dunning_Email.additionalInformation}</expression></formulas>")
