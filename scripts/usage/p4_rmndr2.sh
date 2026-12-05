@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Read-only: OrchestrateDunningRmndr flow metadata via Tooling API (inputs, lookups, actions)
+for n in OrchestrateDunningRmndr RLM_OrchestrateUsageManagement; do
+ sf data query --use-tooling-api -q "SELECT Metadata FROM Flow WHERE Definition.DeveloperName = '$n' AND Status = 'Active'" --target-org target --json 2>&1 | jq -c --arg n "$n" '.result.records[0].Metadata | {flow: $n, vars: [.variables[]? | {name, dataType, objectType, isInput, isOutput}], lookups: [.recordLookups[]? | {name, object, filters: [.filters[]? | {field, op: .operator, v: .value}]}], actions: [.actionCalls[]? | {name, actionName, actionType, inputs: [.inputParameters[]? | {name, v: .value}]}], decisions: [.decisions[]? | {name, rules: [.rules[]? | {name, c: [.conditions[]? | {l: .leftValueReference, op: .operator, r: .rightValue}]}]}], updates: [.recordUpdates[]? | {name, object}], creates: [.recordCreates[]? | {name, object}], formulas: [.formulas[]? | {name, expression}]}' | sed 's/^/META /' | head -c 6000; echo
+done
