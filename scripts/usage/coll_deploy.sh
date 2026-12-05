@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# CHANGES the org: deploys the Collections - Standard queue and the MB Collections - Create Plans scheduled flow
+ADMIN=$(sf org display user --target-org target --json | jq -r '.result.email // empty'); [ -z "$ADMIN" ] && ADMIN=$(sf data query -q "SELECT Email FROM User WHERE Id = '$(sf org display user --target-org target --json | jq -r .result.id)'" --target-org target --json | jq -r '.result.records[0].Email')
+python3 scripts/usage/py/gen_collections_flow.py "$ADMIN" deploy/collections/main/default/flows/MB_Collections_Create_Plans.flow-meta.xml
+echo "QUEUE $(sf project deploy start --source-dir deploy/collections/main/default/queues --target-org target --wait 20 --json 2>&1 | jq -c '{s: .result.status, e: [.result.details.componentFailures? | if type=="array" then .[] else . end | select(.!=null) | .problem]}')"
+echo "FLOW $(sf project deploy start --source-dir deploy/collections/main/default/flows --target-org target --wait 20 --json 2>&1 | jq -c '{s: .result.status, e: [.result.details.componentFailures? | if type=="array" then .[] else . end | select(.!=null) | .problem]}')"
+echo "CHECK $(sf data query -q "SELECT ApiName, IsActive, ProcessType FROM FlowDefinitionView WHERE ApiName = 'MB_Collections_Create_Plans'" --target-org target --json | jq -c '[.result.records[] | del(.attributes)]') queue $(sf data query -q "SELECT Id, DeveloperName FROM Group WHERE DeveloperName = 'Collections_Standard'" --target-org target --json | jq -c '[.result.records[] | del(.attributes)]')"
