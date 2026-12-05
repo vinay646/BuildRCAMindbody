@@ -25,7 +25,10 @@ def loop(n, label, coll, nxt, done):
 lookup("Get_Step", "Get the orchestration step", "FulfillmentStep", [("Id", "EqualTo", E("fStepId"))], "Get_Orchestration_Plan")
 lookup("Get_Orchestration_Plan", "Get the orchestration plan", "FulfillmentPlan", [("Id", "EqualTo", E("Get_Step.FulfillmentPlanId"))], "Get_Collection_Plan")
 lookup("Get_Collection_Plan", "Get the collection plan", "CollectionPlan", [("Id", "EqualTo", E("fCollectionPlanId"))], "Plan_Found")
-decision("Plan_Found", "Collection plan found?", [("No", "and", [cond("Get_Collection_Plan", "IsNull", B(True))], "Result_No_Plan")], "Nothing_Owed")
+decision("Plan_Found", "Collection plan found?", [("No", "and", [cond("Get_Collection_Plan", "IsNull", B(True))], "Result_No_Plan")], "Get_Step_Definition")
+lookup("Get_Step_Definition", "Get the step definition", "FulfillmentStepDefinition", [("Id", "EqualTo", E("Get_Step.FulfillmentStepDefinitionId"))], "Get_Step_Group")
+lookup("Get_Step_Group", "Get the step's risk group", "FulfillmentStepDefinitionGroup", [("Id", "EqualTo", E("Get_Step_Definition.StepDefinitionGroupId"))], "Risk_Group_Matches")
+decision("Risk_Group_Matches", "Step's risk group matches the plan's risk?", [("No", "and", [cond("fWrongRiskGroup", "EqualTo", B(True))], "Result_Other_Group")], "Nothing_Owed")
 decision("Nothing_Owed", "Plan closed or nothing owed?", [("Yes", "or", [cond("Get_Collection_Plan.IsClosed", "EqualTo", B(True)), cond("Get_Collection_Plan.TotalInvoiceBalance", "LessThanOrEqualTo", "<numberValue>0</numberValue>")], "Result_Nothing_Owed")], "Get_Items")
 lookup("Get_Items", "Get the plan's items", "CollectionPlanItem", [("CollectionPlanId", "EqualTo", E("Get_Collection_Plan.Id"))], "Loop_Items", first=False)
 loop("Loop_Items", "Collect item and invoice Ids", "Get_Items", "Add_Ids", "Any_Items")
@@ -40,7 +43,7 @@ el.append(("actionCalls", f"<actionCalls><name>Send_Dunning_Email</name><label>S
            f"<inputParameters><name>collectionPlanId</name><value>{E('Get_Collection_Plan.Id')}</value></inputParameters><inputParameters><name>emailTemplateNameOrId</name><value>{E('fTemplate')}</value></inputParameters>"
            f"<nameSegment>blngSendDunningEmail</nameSegment><storeOutputAutomatically>true</storeOutputAutomatically></actionCalls>"))
 decision("Email_Sent", "Email sent?", [("Yes", "and", [cond("Send_Dunning_Email.isDunningEmailSent", "EqualTo", B(True))], "Result_Sent")], "Result_Not_Sent")
-for n, txt, nxt in [("Result_No_Plan", "Stopped: no collection plan behind this step", None), ("Result_Nothing_Owed", "Stopped: plan closed or nothing owed", None),
+for n, txt, nxt in [("Result_No_Plan", "Stopped: no collection plan behind this step", None), ("Result_Other_Group", "Stopped: step belongs to the other risk group", None), ("Result_Nothing_Owed", "Stopped: plan closed or nothing owed", None),
                     ("Result_Promise", "Stopped: active payment promise", None), ("Result_Dispute", "Stopped: unresolved billing dispute", None),
                     ("Result_Would_Send", "Dry run: would send", None), ("Result_Sent", "Sent", None)]:
     assign(n, txt, [("Result", "Assign", S(txt))], nxt)
@@ -56,11 +59,12 @@ vars_ = [var("FulfillmentStepId", "String", inp=True), var("StepId", "String", i
 forms = ("<formulas><name>fStepId</name><dataType>String</dataType><expression>IF(ISBLANK({!FulfillmentStepId}), {!StepId}, {!FulfillmentStepId})</expression></formulas>"
          "<formulas><name>fCollectionPlanId</name><dataType>String</dataType><expression>{!Get_Orchestration_Plan.SourceIdentifier}</expression></formulas>"
          "<formulas><name>fTemplate</name><dataType>String</dataType><expression>IF(ISBLANK({!TemplateName}), {!Get_Step.CustomConfigParameter}, {!TemplateName})</expression></formulas>"
+         "<formulas><name>fWrongRiskGroup</name><dataType>Boolean</dataType><expression>AND(NOT(ISBLANK({!Get_Step_Group.Name})), CONTAINS({!Get_Step_Group.Name}, &quot;High&quot;) &lt;&gt; ISPICKVAL({!Get_Collection_Plan.OverdueRiskIndicator}, &quot;High&quot;))</expression></formulas>"
          "<formulas><name>fNotSent</name><dataType>String</dataType><expression>&quot;Dunning email not sent: &quot; &amp; {!Send_Dunning_Email.additionalInformation}</expression></formulas>")
 order = ["actionCalls", "assignments", "decisions"]
 xml = ('<?xml version="1.0" encoding="UTF-8"?><Flow xmlns="http://soap.sforce.com/2006/04/metadata"><apiVersion>62.0</apiVersion>'
        + "".join(x for t, x in el if t == "actionCalls") + "".join(x for t, x in el if t == "assignments") + "".join(x for t, x in el if t == "decisions")
-       + "<description>Dunning auto task (Phase 4.4). Reads the collection plan from the orchestration step; stops successfully if the plan is closed or owes nothing, an item has an active payment promise (Payment Schedule, Promise to Pay, Open/Accepted), or a plan invoice has an unresolved dispute. Otherwise sends the dunning email with the step's template (Custom Config Parameter) or the TemplateName input. Fails when the email is not sent so DRO retries and falls out. DryRun = true checks without sending.</description>"
+       + "<description>Dunning auto task (Phase 4.4). Reads the collection plan from the orchestration step; stops successfully if the plan is closed or owes nothing, an item has an active payment promise (Payment Schedule, Promise to Pay, Open/Accepted), or a plan invoice has an unresolved dispute. Also stops when the step's risk group (High Risk Accounts vs Low and Medium Risk Accounts) doesn't match the plan's Overdue Risk Indicator. Otherwise sends the dunning email with the step's template (Custom Config Parameter) or the TemplateName input. Fails when the email is not sent so DRO retries and falls out. DryRun = true checks without sending.</description>"
        + "<environments>Default</environments>" + forms + "<interviewLabel>MB Dunning Send Reminder {!$Flow.CurrentDateTime}</interviewLabel><label>MB Dunning - Send Reminder</label>"
        + "".join(x for t, x in el if t == "loops")
        + "<processMetadataValues><name>BuilderType</name><value><stringValue>LightningFlowBuilder</stringValue></value></processMetadataValues><processMetadataValues><name>CanvasMode</name><value><stringValue>FREE_FORM_CANVAS</stringValue></value></processMetadataValues>"
