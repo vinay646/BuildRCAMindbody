@@ -16,7 +16,7 @@ def q(s): return [{k: v for k, v in x.items() if k != "attributes"} for x in jso
 LOWMED, HIGH = "13oi80000001zZJAAY", "13oi80000001zZKAAY"
 T = {t["DeveloperName"]: t["Id"] for t in q("SELECT Id, DeveloperName FROM EmailTemplate WHERE DeveloperName LIKE 'MB_Dunning%'")}
 Q = {g["Name"]: g["Id"] for g in q("SELECT Id, Name FROM Group WHERE Type = 'Queue' AND Name LIKE 'Collections%'")}
-F = "Id, Name, StepType, StepDefinitionGroupId, CustomConfigParameter, FlowDefinitionName, AssignedToId, TaskAllocationType, Scope, UsageType, ExecuteOn, DelayOf, DelayUnit, ForcePlanFreezeDuringExecution"
+F = "Id, Name, CustomBaseExecutionDate, CustomFulfillmentScope, StepType, StepDefinitionGroupId, CustomConfigParameter, FlowDefinitionName, AssignedToId, TaskAllocationType, Scope, UsageType, ExecuteOn, DelayOf, DelayUnit, ForcePlanFreezeDuringExecution"
 steps = q(f"SELECT {F} FROM FulfillmentStepDefinition WHERE StepDefinitionGroupId IN ('{LOWMED}','{HIGH}')")
 print("BACKUP_STEPS", json.dumps(steps))
 print("BACKUP_DEPS", json.dumps(q(f"SELECT Id, Name, FulfillmentStepDefinitionId, DependsOnStepDefinitionId FROM FulfillmentStepDependencyDef WHERE FulfillmentStepDefinition.StepDefinitionGroupId IN ('{LOWMED}','{HIGH}')")))
@@ -46,8 +46,10 @@ def dep(child, parent, name):
     if q(f"SELECT Id FROM FulfillmentStepDependencyDef WHERE FulfillmentStepDefinitionId = '{child}' AND DependsOnStepDefinitionId = '{parent}'"): return "exists"
     return http("POST", "/sobjects/FulfillmentStepDependencyDef", {"Name": name, "FulfillmentStepDefinitionId": child, "DependsOnStepDefinitionId": parent})[0]
 if m30 and final:
-    m45, r = make("45 Days Overdue", {"Name": "45 Days Overdue", "StepDefinitionGroupId": LOWMED, "StepType": "Milestone", "Scope": m30["Scope"], "UsageType": m30["UsageType"], "ExecuteOn": m30["ExecuteOn"], "DelayOf": 45, "DelayUnit": m30["DelayUnit"] or "Days", "AssignedToId": m30["AssignedToId"]}); print("M45", r)
+    m45, r = make("45 Days Overdue", {"Name": "45 Days Overdue", "StepDefinitionGroupId": LOWMED, "StepType": "Milestone", "Scope": m30["Scope"], "UsageType": m30["UsageType"], "ExecuteOn": m30["ExecuteOn"], "DelayOf": 45, "DelayUnit": m30["DelayUnit"] or "Days", "AssignedToId": m30["AssignedToId"],
+        **{k: m30[k] for k in ("CustomBaseExecutionDate", "ForcePlanFreezeDuringExecution", "CustomFulfillmentScope") if m30.get(k)}}); print("M45", r, "base", m30.get("CustomBaseExecutionDate"))
     if m45: print("DEP_M45", dep(m45, final["Id"], "45 Days Overdue after Final notice"))
     dec, r = make("Collections decision", {"Name": "Collections decision", "StepDefinitionGroupId": LOWMED, "StepType": "ManualTask", "Scope": m30["Scope"], "UsageType": m30["UsageType"], "AssignedToId": Q["Collections - Standard"], "TaskAllocationType": "LeastLoaded", "Description": "Specialist chooses: extend, suspend billing, write off, or external agency."}); print("DECISION", r)
     if dec and m45: print("DEP_DEC", dep(dec, m45, "Collections decision after 45 Days Overdue"))
+    elif dec: print("DEP_DEC_FALLBACK", dep(dec, final["Id"], "Collections decision after Final notice"))
 print("NOW", json.dumps([f"{'LowMed' if s['StepDefinitionGroupId'] == LOWMED else 'High'} | {s['Name']} | {s['StepType']} | {s.get('DelayOf')} | {s.get('FlowDefinitionName')} | {s.get('CustomConfigParameter')}" for s in q(f"SELECT {F} FROM FulfillmentStepDefinition WHERE StepDefinitionGroupId IN ('{LOWMED}','{HIGH}') ORDER BY StepDefinitionGroupId, DelayOf")]))
