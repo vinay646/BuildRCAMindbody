@@ -14,9 +14,16 @@ due = (datetime.date.today() - datetime.timedelta(days=31)).isoformat()
 plans = []
 for acc_name, risk in (("QA LOC 12050411 Corporate", "Medium"), ("QA LOC 12050411 Region", "High")):
     a = q(f"SELECT Id FROM Account WHERE Name = '{acc_name}'")[0]["Id"]
-    c = rest("POST", "/sobjects/Contact", {"LastName": f"Dunning Test {risk}", "AccountId": a, "Email": "dunning.test@example.com"}).get("id")
+    ex = q(f"SELECT Id FROM CollectionPlan WHERE AccountId = '{a}' AND IsClosed = false AND OverdueRiskIndicator = '{risk}' LIMIT 1")
+    if ex: print("PLAN reuse", risk, ex[0]["Id"]); plans.append((risk, ex[0]["Id"])); continue
+    cc = q(f"SELECT Id FROM Contact WHERE AccountId = '{a}' AND LastName LIKE 'Dunning Test%' LIMIT 1")
+    if cc: c = cc[0]["Id"]
+    else:
+        r = rest("POST", "/sobjects/Contact", {"LastName": f"Dunning Test {risk}", "AccountId": a, "Email": "dunning.test@example.com"})
+        c = r.get("id") if isinstance(r, dict) else None
+        if not c: print("CONTACT_ERR", risk, r); c = (q(f"SELECT Id FROM Contact WHERE AccountId = '{a}' LIMIT 1") or q("SELECT Id FROM Contact WHERE LastName LIKE 'Dunning Test%' LIMIT 1"))[0]["Id"]
     p = rest("POST", "/sobjects/CollectionPlan", {"AccountId": a, "ContactId": c, "Duedate": due, "OverdueRiskIndicator": risk, "UsageType": "Billing"})
-    print("PLAN", risk, acc_name, p); plans.append((risk, p.get("id")))
+    print("PLAN", risk, acc_name, p); plans.append((risk, p.get("id") if isinstance(p, dict) else None))
 for risk, pid in plans:
     r = rest("POST", "/actions/standard/orchestrateTransaction", {"inputs": [{"transactionId": pid, "orchestrationType": "Billing"}]})
     print("ORCH", risk, json.dumps([{k: x.get(k) for k in ("isSuccess", "outputValues", "errors")} for x in r]) if isinstance(r, list) else r)
