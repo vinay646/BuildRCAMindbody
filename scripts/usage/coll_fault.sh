@@ -7,4 +7,4 @@ import sys,re; p=sys.argv[1]; s=open(p).read(); s=re.sub(r'<schedule>.*?</schedu
 P
 sf project deploy start --source-dir $T/f --target-org target --wait 20 --json >/dev/null 2>&1
 sf apex run --file scripts/usage/coll_fault.apex --target-org target --json 2>&1 | jq -r '.result.logs // .message' | grep -o 'FLOWRESULT.*\|FLOW_ELEMENT_ERROR[^|]*|[^|]*|[^|]*\|FLOW_ELEMENT_FAULT[^|]*|[^|]*|[^|]*' | head -20
-./scripts/usage/coll_rm_copy.sh >/dev/null 2>&1; echo done
+./scripts/usage/coll_rm_copy.sh >/dev/null 2>&1; ./scripts/usage/coll_check.sh | grep -E "^(COUNT|FALLOUT)"; echo done
