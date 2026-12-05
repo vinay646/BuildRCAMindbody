@@ -18,7 +18,7 @@ def E(v): return f"<elementReference>{v}</elementReference>"
 def N(v): return f"<numberValue>{v}</numberValue>"
 el = []
 def decision(name, label, rules, default):
-    rs = "".join(f"<rules><name>{n}</name><conditionLogic>{lg}</conditionLogic>{''.join(cs)}{conn(t)}<label>{n.replace('_',' ')}</label></rules>" for n, lg, cs, t in rules)
+    rs = "".join(f"<rules><name>{name}_{n}</name><conditionLogic>{lg}</conditionLogic>{''.join(cs)}{conn(t)}<label>{n.replace('_',' ')}</label></rules>" for n, lg, cs, t in rules)
     el.append(("decisions", f"<decisions><name>{name}</name><label>{label}</label>{pos()}<defaultConnector><targetReference>{default}</targetReference></defaultConnector><defaultConnectorLabel>Default</defaultConnectorLabel>{rs}</decisions>"))
 def assign(name, label, items, nxt):
     it = "".join(f"<assignmentItems><assignToReference>{a}</assignToReference><operator>{op}</operator><value>{v}</value></assignmentItems>" for a, op, v in items)
