@@ -43,7 +43,7 @@ el.append(("actionCalls", f"<actionCalls><name>Send_Dunning_Email</name><label>S
            f"<inputParameters><name>collectionPlanId</name><value>{E('Get_Collection_Plan.Id')}</value></inputParameters><inputParameters><name>emailTemplateNameOrId</name><value>{E('fTemplate')}</value></inputParameters>"
            f"<nameSegment>blngSendDunningEmail</nameSegment><storeOutputAutomatically>true</storeOutputAutomatically></actionCalls>"))
 decision("Email_Sent", "Email sent?", [("Yes", "and", [cond("Send_Dunning_Email.isDunningEmailSent", "EqualTo", B(True))], "Result_Sent")], "Result_Not_Sent")
-for n, txt, nxt in [("Result_No_Plan", "Stopped: no collection plan behind this step", None), ("Result_Other_Group", "Stopped: step belongs to the other risk group", None), ("Result_Nothing_Owed", "Stopped: plan closed or nothing owed", None),
+for n, txt, nxt in [("Result_No_Plan", "Failed: no collection plan found for this step (check the step input)", "Raise_Failure"), ("Result_Other_Group", "Stopped: step belongs to the other risk group", None), ("Result_Nothing_Owed", "Stopped: plan closed or nothing owed", None),
                     ("Result_Promise", "Stopped: active payment promise", None), ("Result_Dispute", "Stopped: unresolved billing dispute", None),
                     ("Result_Would_Send", "Dry run: would send", None), ("Result_Sent", "Sent", None)]:
     assign(n, txt, [("Result", "Assign", S(txt))], nxt)
