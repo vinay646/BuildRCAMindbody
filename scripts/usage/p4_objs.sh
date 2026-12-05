@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Read-only: promise / dispute objects and FulfillmentStep fields for the reminder flow
+echo "PROMISEOBJ $(sf sobject list --sobject all --target-org target --json | jq -c '[.result[] | select(test("(?i)promise"))]')"
+for o in Dispute DisputeItem FulfillmentStep PaymentSchedule; do echo "F $o $(sf sobject describe --sobject $o --target-org target --json 2>&1 | jq -c '[.result.fields[]? | select(.name|test("^(IsDeleted|SystemModstamp|LastViewedDate|LastReferencedDate|CurrencyIsoCode|OwnerId|CreatedById|LastModifiedById)$")|not) | "\(.name):\(.type)\(if (.referenceTo|length)>0 and (.referenceTo|length)<4 then "->"+(.referenceTo|join(",")) else "" end)\(if (.picklistValues|length)>0 then "["+([.picklistValues[].value]|join("|"))+"]" else "" end)"]' | head -c 2200)"; done
+echo "FLOWVARS $(sf data query --use-tooling-api -q "SELECT Metadata FROM Flow WHERE Definition.DeveloperName = 'RLM_Create_Case_for_Collection' AND Status = 'Active'" --target-org target --json | jq -c '[.result.records[0].Metadata.variables[]? | select(.isInput) | {name, dataType, objectType}]')"
