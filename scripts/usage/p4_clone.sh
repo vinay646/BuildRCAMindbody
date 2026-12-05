@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Read-only: clone workspace step definitions + dependencies; which workspace the billing plans used; who changed the clone
+q() { sf data query --query "$1" --target-org target --json 2>&1 | jq -c '[.result.records[]? | del(.attributes) | walk(if type=="object" then del(.attributes) else . end) | with_entries(select(.value != null and .value != false and (.key|test("SystemModstamp|IsDeleted|CurrencyIsoCode|OwnerId|LastViewed|LastReferenced")|not)))] // .message'; }
+echo "CSTEPS $(q "SELECT Name, StepType, StepDefinitionGroup.Name, FlowDefinitionName, ExecuteOn, DelayOf, DelayUnit, AssignedToId, CustomConfigParameter, ExecuteOnRuleId, LastModifiedBy.Name, LastModifiedDate FROM FulfillmentStepDefinition WHERE StepDefinitionGroupId IN ('13oi8000000213FAAQ','13oi8000000213GAAQ') ORDER BY StepDefinitionGroupId, DelayOf")"
+echo "DEPS $(q "SELECT FulfillmentStepDefinition.Name, DependsOnStepDefinition.Name, FulfillmentStepDefinition.StepDefinitionGroup.Name FROM FulfillmentStepDependencyDef WHERE FulfillmentStepDefinition.StepDefinitionGroupId IN ('13oi8000000213FAAQ','13oi80000001zZJAAY')" | head -c 3000)"
+echo "WSINFO $(q "SELECT Name, CreatedBy.Name, CreatedDate, LastModifiedBy.Name, LastModifiedDate FROM FulfillmentWorkspace WHERE Id IN ('16hi80000007XVVAA2','16hi80000007hg9AAA')")"
+echo "ASSIGNEE $(q "SELECT Id, Name FROM User WHERE Id IN ('005i8000002CkkHAAS','005i8000002CZk1AAG')")"
+echo "PLANSTEPS $(q "SELECT FulfillmentPlan.Name, Name, FulfillmentStepDefinition.StepDefinitionGroup.Name FROM FulfillmentStep WHERE FulfillmentPlan.SourceIdentifier = '1Eui80000000llJCAQ' LIMIT 3")"
