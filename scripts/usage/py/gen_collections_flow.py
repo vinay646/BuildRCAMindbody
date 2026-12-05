@@ -93,7 +93,32 @@ decision("Risk_Level", "Risk profile (thresholds kept here)", [
 for lvl in ("High", "Medium", "Low"):
     assign(f"Set_{lvl}", f"Risk {lvl}", [("Loop_Risk_Plans.OverdueRiskIndicator", "Assign", S(lvl)), ("cPlansToUpdate", "Add", E("Loop_Risk_Plans"))], "Loop_Risk_Plans")
 decision("Any_Risk_Updates", "Any plans to update?", [("Yes", "and", [cond("cPlansToUpdate", "IsEmpty", False)], "Update_Risk")], "End_Done")
-update("Update_Risk", "Update risk profile on plans", "cPlansToUpdate", "End_Done")
+update("Update_Risk", "Update risk profile on plans", "cPlansToUpdate", "P5_Loop_Plan_Ids")
+# ===== Phase 5: start dunning orchestration once per plan (Orchestrate Transaction, Billing)
+loop("P5_Loop_Plan_Ids", "Phase 5 – collect open plan Ids", "cPlansToUpdate", "P5_Add_Plan_Id", "P5_Get_Orchestrations")
+assign("P5_Add_Plan_Id", "Add plan Id", [("cPlanIds", "Add", E("P5_Loop_Plan_Ids.Id"))], "P5_Loop_Plan_Ids")
+lookup("P5_Get_Orchestrations", "Get existing Billing orchestration plans", "FulfillmentPlan", [("UsageType", "EqualTo", S("Billing")), ("SourceIdentifier", "In", E("cPlanIds"))], "P5_Loop_Orchestrations")
+loop("P5_Loop_Orchestrations", "Remember plans already orchestrated", "P5_Get_Orchestrations", "P5_Mark_Orchestrated", "P5_Get_Fallout_Tasks")
+assign("P5_Mark_Orchestrated", "Mark plan as orchestrated", [("tOrchestrated", "Add", E("fOrchKey"))], "P5_Loop_Orchestrations")
+lookup("P5_Get_Fallout_Tasks", "Get open fallout tasks for these plans", "Task", [("WhatId", "In", E("cPlanIds")), ("Subject", "EqualTo", E("cFalloutSubject")), ("IsClosed", "EqualTo", "<booleanValue>false</booleanValue>")], "P5_Loop_Fallout_Tasks")
+loop("P5_Loop_Fallout_Tasks", "Remember plans with an open fallout task", "P5_Get_Fallout_Tasks", "P5_Mark_Fallout", "P5_Get_Fallout_Queue")
+assign("P5_Mark_Fallout", "Mark plan as having a fallout task", [("tFalloutOpen", "Add", E("P5_Loop_Fallout_Tasks.WhatId"))], "P5_Loop_Fallout_Tasks")
+lookup("P5_Get_Fallout_Queue", "Get DRO Fallout queue", "Group", [("DeveloperName", "EqualTo", S("DRO_Fallout")), ("Type", "EqualTo", S("Queue"))], "P5_Loop_Start", first=True)
+loop("P5_Loop_Start", "Each open plan", "cPlansToUpdate", "P5_Already_Started", "P5_Any_Fallout")
+decision("P5_Already_Started", "Orchestration already started for this plan?", [("Yes", "and", [cond("tOrchestrated", "Contains", "fStartKey")], "P5_Loop_Start")], "P5_Ready")
+decision("P5_Ready", "Due date, contact and risk profile filled?", [("Yes", "and", [cond("P5_Loop_Start.Duedate", "IsNull", False), cond("P5_Loop_Start.ContactId", "IsNull", False), cond("P5_Loop_Start.OverdueRiskIndicator", "IsNull", False)], "P5_Start_Orchestration")], "P5_Loop_Start")
+el.append(("actionCalls", f"<actionCalls><name>P5_Start_Orchestration</name><label>Start dunning orchestration (Orchestrate Transaction)</label>{pos()}<actionName>orchestrateTransaction</actionName><actionType>orchestrateTransaction</actionType>"
+           f"<connector><targetReference>P5_Submit_Failed</targetReference></connector><faultConnector><targetReference>P5_Fallout_From_Fault</targetReference></faultConnector><flowTransactionModel>CurrentTransaction</flowTransactionModel>"
+           f"<inputParameters><name>transactionId</name><value>{E('P5_Loop_Start.Id')}</value></inputParameters><inputParameters><name>orchestrationType</name><value>{S('Billing')}</value></inputParameters>"
+           f"<nameSegment>orchestrateTransaction</nameSegment><storeOutputAutomatically>true</storeOutputAutomatically></actionCalls>"))
+decision("P5_Submit_Failed", "Submit failed?", [("Yes", "or", [cond("P5_Start_Orchestration.errorCode", "IsNull", False), cond("P5_Start_Orchestration.submitStatus", "EqualTo", "Error"), cond("P5_Start_Orchestration.submitStatus", "EqualTo", "Failed")], "P5_Fallout_Open")], "P5_Loop_Start")
+assign("P5_Fallout_From_Fault", "Keep the fault message", [("tFailure", "Assign", E("$Flow.FaultMessage"))], "P5_Fallout_Open")
+decision("P5_Fallout_Open", "Fallout task already open for this plan?", [("Yes", "and", [cond("tFalloutOpen", "Contains", "P5_Loop_Start.Id")], "P5_Loop_Start")], "P5_Build_Fallout_Task")
+assign("P5_Build_Fallout_Task", "Build DRO Fallout task", [("vFallout.Subject", "Assign", E("cFalloutSubject")), ("vFallout.WhatId", "Assign", E("P5_Loop_Start.Id")), ("vFallout.OwnerId", "Assign", E("P5_Get_Fallout_Queue.Id")),
+       ("vFallout.ActivityDate", "Assign", E("$Flow.CurrentDate")), ("vFallout.Priority", "Assign", S("High")), ("vFallout.Status", "Assign", S("Not Started")), ("vFallout.Description", "Assign", E("fFalloutDescription")),
+       ("cFalloutTasks", "Add", E("vFallout")), ("tFalloutOpen", "Add", E("P5_Loop_Start.Id")), ("tFailure", "Assign", S(""))], "P5_Loop_Start")
+decision("P5_Any_Fallout", "Any fallout tasks?", [("Yes", "and", [cond("cFalloutTasks", "IsEmpty", False)], "P5_Create_Fallout_Tasks")], "End_Done")
+create("P5_Create_Fallout_Tasks", "Create DRO Fallout tasks", "cFalloutTasks", "End_Done")
 assign("End_Done", "Done (phase 5 orchestration picks up open plans)", [("vDone", "Assign", "<booleanValue>true</booleanValue>")], None)
 assign("End_Nothing_To_Do", "Nothing to do", [("vDone", "Assign", "<booleanValue>true</booleanValue>")], None)
 el.append(("actionCalls", f"<actionCalls><name>Email_Admin</name><label>Email the admin about the failure</label>{pos()}<actionName>emailSimple</actionName><actionType>emailSimple</actionType>"
@@ -105,8 +130,10 @@ def var(n, t, coll=False, obj=None):
 vars_ = [var("cAccountIds", "String", True), var("cInvoiceIds", "String", True), var("cOpenPlanIds", "String", True), var("tPlanMap", "String"), var("tOnPlan", "String"),
          var("tTaskAcc", "String"), var("tNewAcc", "String"), var("vTask", "SObject", obj="Task"), var("cTasks", "SObject", True, "Task"), var("vPlan", "SObject", obj="CollectionPlan"),
          var("cNewPlans", "SObject", True, "CollectionPlan"), var("vItem", "SObject", obj="CollectionPlanItem"), var("cItems", "SObject", True, "CollectionPlanItem"),
-         var("cPlansToUpdate", "SObject", True, "CollectionPlan"), var("vOverdue", "Number"), var("vMaxDays", "Number"), var("vDone", "Boolean")]
+         var("cPlansToUpdate", "SObject", True, "CollectionPlan"), var("cPlanIds", "String", True), var("tOrchestrated", "String"), var("tFalloutOpen", "String"), var("tFailure", "String"),
+         var("vFallout", "SObject", obj="Task"), var("cFalloutTasks", "SObject", True, "Task"), var("vOverdue", "Number"), var("vMaxDays", "Number"), var("vDone", "Boolean")]
 consts = ("<constants><name>cTaskSubject</name><dataType>String</dataType><value><stringValue>Collections: add the billing contact</stringValue></value></constants>"
+          "<constants><name>cFalloutSubject</name><dataType>String</dataType><value><stringValue>Dunning orchestration did not start</stringValue></value></constants>"
           "<constants><name>cWindowDays</name><dataType>Number</dataType><value><numberValue>5.0</numberValue></value></constants>")
 def formula(n, t, expr): return f"<formulas><name>{n}</name><dataType>{t}</dataType><expression>{expr}</expression></formulas>"
 forms = [formula("fWindowDate", "Date", "{!$Flow.CurrentDate} + {!cWindowDays}"),
@@ -115,13 +142,16 @@ forms = [formula("fWindowDate", "Date", "{!$Flow.CurrentDate} + {!cWindowDays}")
          formula("fItemInvoiceKey", "String", "&quot;;&quot; &amp; {!Loop_Open_Items.InvoiceId}"),
          formula("fPass2InvoiceKey", "String", "&quot;;&quot; &amp; {!Loop_Pass2.Id}"),
          formula("fPlanIdForInvoice", "String", "MID({!tPlanMap}, FIND(&quot;;&quot; &amp; {!Loop_Pass2.BillingAccountId} &amp; &quot;=&quot;, {!tPlanMap}) + LEN({!Loop_Pass2.BillingAccountId}) + 2, 18)"),
+         formula("fOrchKey", "String", "&quot;;&quot; &amp; LEFT({!P5_Loop_Orchestrations.SourceIdentifier}, 15)"),
+         formula("fStartKey", "String", "&quot;;&quot; &amp; LEFT({!P5_Loop_Start.Id}, 15)"),
+         formula("fFalloutDescription", "String", "&quot;Orchestrate Transaction (Billing) failed for this collection plan. Status: &quot; &amp; {!P5_Start_Orchestration.submitStatus} &amp; &quot; Error code: &quot; &amp; {!P5_Start_Orchestration.errorCode} &amp; &quot; &quot; &amp; {!tFailure} &amp; &quot; The next daily run retries automatically.&quot;"),
          formula("fTaskDescription", "String", "&quot;Invoice &quot; &amp; {!Loop_Pass1.InvoiceNumber} &amp; &quot; is due or overdue but has no billing contact, so no collection plan was created. Add the bill-to contact; the next daily run creates the plan.&quot;")]
 order = ["actionCalls", "assignments", "constants", "decisions", "formulas", "loops", "recordCreates", "recordLookups", "recordUpdates"]
 body = {k: "".join(x for t, x in el if t == k) for k in order}
 body["constants"] = consts; body["formulas"] = "".join(forms)
 xml = ('<?xml version="1.0" encoding="UTF-8"?><Flow xmlns="http://soap.sforce.com/2006/04/metadata"><apiVersion>62.0</apiVersion>'
        + body["actionCalls"] + body["assignments"] + body["constants"] + body["decisions"]
-       + "<description>Daily, after the invoice and payment batch runs: posted invoices with a balance due within 5 days get a collection plan item on the account's single open collection plan (created when missing, with due date, billing contact and risk profile). No billing contact: a task in Collections - Standard instead. Idempotent; record changes outside loops; faults email the admin. Phase 5 orchestration starts from the open plans.</description>"
+       + "<description>Daily, after the invoice and payment batch runs: posted invoices with a balance due within 5 days get a collection plan item on the account's single open collection plan (created when missing, with due date, billing contact and risk profile). No billing contact: a task in Collections - Standard instead. Idempotent; record changes outside loops; faults email the admin. Phase 5: each open plan with due date, contact and risk profile gets one Billing orchestration (Orchestrate Transaction); failures create a DRO Fallout task and retry next day.</description>"
        + "<environments>Default</environments>" + body["formulas"]
        + "<interviewLabel>MB Collections Create Plans {!$Flow.CurrentDateTime}</interviewLabel><label>MB Collections - Create Plans</label>" + body["loops"]
        + "<processMetadataValues><name>BuilderType</name><value><stringValue>LightningFlowBuilder</stringValue></value></processMetadataValues><processMetadataValues><name>CanvasMode</name><value><stringValue>FREE_FORM_CANVAS</stringValue></value></processMetadataValues>"
