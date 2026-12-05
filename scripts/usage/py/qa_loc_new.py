@@ -43,12 +43,14 @@ def acct(name, level, parent, payer):
     if PAYER: rec[PAYER] = pick(PAYER, payer)
     if REGION: rec[REGION] = pick(REGION, "NA")
     if parent: rec["ParentId"] = parent
+    if "Vertical__c" in AF: rec["Vertical__c"] = pick("Vertical__c", "Fitness")
     i, e = create("Account", rec)
-    if not i and e:  # retry without the custom picklists if a value is rejected
-        print("account create error", name, e); i, e = create("Account", {"Name": rec["Name"], "CurrencyIsoCode": "USD", "ParentId": parent, **addr} if parent else {"Name": rec["Name"], "CurrencyIsoCode": "USD", **addr})
-    print("account", name, i, e or ""); return i
+    print("account", name, i, e or "")
+    if not i: raise SystemExit(f"STOP: account {name} not created: {e}")
+    return i
 corp = acct("Corporate", "Corporate", None, "Self"); reg = acct("Region", "Region", corp, "Parent"); fr = acct("Franchise", "Franchis", reg, "Parent"); loc = acct("Location", "Location", fr, "Parent")
 ALL = [corp, reg, fr, loc]; time.sleep(10)
+for x in q("SELECT Id, Name FROM Opportunity WHERE Name LIKE 'QA LOC %' AND AccountId = null"): print("cleanup stray opp", x["Name"], rest("DELETE", f"/sobjects/Opportunity/{x['Id']}"))
 print("accounts", q(f"SELECT Name, ParentId, {ROOT + ', ' if ROOT else ''}Location_count__c FROM Account WHERE Id IN ('{corp}','{reg}','{fr}','{loc}')"))
 PB = one("SELECT Id FROM Pricebook2 WHERE Name LIKE 'North America%' AND IsActive = true LIMIT 1")["Id"]
 def contact(a): c, e = create("Contact", {"LastName": f"QA LOC {S} Billing", "AccountId": a, "Email": "qa.loc@example.com"}); return c
@@ -70,7 +72,9 @@ def win(a, code, qty, tag):
     update("Quote", qid, {"Status": "Presented"}); time.sleep(5)
     if not one(f"SELECT IsSyncing FROM Quote WHERE Id = '{qid}'").get("IsSyncing"): update("Opportunity", o, {"SyncedQuoteId": qid}); time.sleep(5)
     print(tag, "reprice", reprice(qid), one(f"SELECT Status, IsSyncing, GrandTotal FROM Quote WHERE Id = '{qid}'"))
+    print(tag, "addresses", one(f"SELECT BillingStreet, ShippingStreet, Primary_Bill_To_Address__c, Primary_Ship_To_Address__c FROM Quote WHERE Id = '{qid}'"), "cpa", cp)
     e = update("Opportunity", o, {"StageName": "Closed Won"}); time.sleep(60)
+    if e: raise SystemExit(f"STOP: {tag} Closed Won failed: {e}")
     od = one(f"SELECT Id, OrderNumber, Status FROM Order WHERE OpportunityId = '{o}'"); print(tag, "won", e, "order", od)
     if od and od.get("Status") != "Activated":
         time.sleep(60); od = one(f"SELECT Id, OrderNumber, Status FROM Order WHERE Id = '{od['Id']}'")
