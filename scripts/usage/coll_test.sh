@@ -2,7 +2,7 @@
 # CHANGES the org: runs an on-demand copy of MB Collections - Create Plans twice (idempotency), shows what it created, then deletes the copy
 API="/services/data/v$ORG_API"
 q() { sf data query --query "$1" --target-org target --json 2>&1 | jq -c '[.result.records[]? | del(.attributes) | walk(if type=="object" then del(.attributes) else . end)] // .message'; }
-c() { echo "plans=$(q "SELECT COUNT(Id) c FROM CollectionPlan" | jq '.[0].c') open=$(q "SELECT COUNT(Id) c FROM CollectionPlan WHERE IsClosed = false" | jq '.[0].c') items=$(q "SELECT COUNT(Id) c FROM CollectionPlanItem" | jq '.[0].c') tasks=$(q "SELECT COUNT(Id) c FROM Task WHERE Subject = 'Collections: add the billing contact'" | jq '.[0].c')"; }
+c() { echo "plans=$(q "SELECT COUNT(Id) c FROM CollectionPlan" | jq '.[0].c') open=$(q "SELECT COUNT(Id) c FROM CollectionPlan WHERE IsClosed = false" | jq '.[0].c') items=$(q "SELECT COUNT(Id) c FROM CollectionPlanItem" | jq '.[0].c') tasks=$(q "SELECT COUNT(Id) c FROM Task WHERE Subject = 'Collections: add the billing contact'" | jq '.[0].c') billingOrch=$(q "SELECT COUNT(Id) c FROM FulfillmentPlan WHERE UsageType = 'Billing'" | jq '.[0].c') falloutTasks=$(q "SELECT COUNT(Id) c FROM Task WHERE Subject = 'Dunning orchestration did not start'" | jq '.[0].c')"; }
 echo "INVOICES $(q "SELECT InvoiceNumber, BillingAccount.Name, Balance, DueDate, DaysInvoiceOverdue, BillToContactId FROM Invoice WHERE Status = 'Posted' AND Balance > 0 AND DueDate <= NEXT_N_DAYS:5")"
 echo "BEFORE $(c)"
 T=$(mktemp -d); mkdir -p $T/f/main/default/flows; F=$T/f/main/default/flows/MB_Collections_Create_Plans_Test.flow-meta.xml
@@ -17,10 +17,7 @@ echo "NEWPLANS $(q "SELECT Name, Account.Name, Contact.Name, Duedate, OverdueRis
 echo "NEWITEMS $(q "SELECT CollectionPlan.Name, Invoice.InvoiceNumber FROM CollectionPlanItem WHERE CreatedDate = TODAY")"
 echo "NEWTASKS $(q "SELECT What.Name, Owner.Name, Description FROM Task WHERE Subject = 'Collections: add the billing contact' AND CreatedDate = TODAY")"
 echo "RISK $(q "SELECT Name, Account.Name, OverdueRiskIndicator FROM CollectionPlan WHERE IsClosed = false AND LastModifiedDate = TODAY")"
-mkdir -p $T/d; cat > $T/d/package.xml <<X
-<?xml version="1.0" encoding="UTF-8"?><Package xmlns="http://soap.sforce.com/2006/04/metadata"><version>62.0</version></Package>
-X
-cat > $T/d/destructiveChanges.xml <<X
-<?xml version="1.0" encoding="UTF-8"?><Package xmlns="http://soap.sforce.com/2006/04/metadata"><types><members>MB_Collections_Create_Plans_Test</members><name>Flow</name></types><version>62.0</version></Package>
-X
-echo "REMOVE_COPY $(sf project deploy start --metadata-dir $T/d --target-org target --wait 20 --json 2>&1 | jq -c '{s: .result.status, e: [.result.details.componentFailures? | if type=="array" then .[] else . end | select(.!=null) | .problem]}')"
+echo "ORCH $(q "SELECT SourceIdentifier, State, CreatedDate FROM FulfillmentPlan WHERE UsageType = 'Billing' AND CreatedDate = TODAY")"
+echo "FALLOUT $(q "SELECT What.Name, Description FROM Task WHERE Subject = 'Dunning orchestration did not start'")"
+echo "PLANS_OPEN $(q "SELECT Id, Name, Account.Name, Duedate, ContactId, OverdueRiskIndicator FROM CollectionPlan WHERE IsClosed = false")"
+./scripts/usage/coll_rm_copy.sh | sed 's/^/RMCOPY /'
