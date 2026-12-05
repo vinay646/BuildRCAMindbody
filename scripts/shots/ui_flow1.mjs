@@ -18,14 +18,16 @@ async function save() { await page.locator('[role="dialog"]').getByRole('button'
 const errs = async () => (await page.locator('[role="dialog"] .slds-has-error, [role="dialog"] .forceFormPageError, [role="dialog"] [role="alert"]').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
 await page.goto(front, { waitUntil: 'domcontentloaded', timeout: 90000 }); await page.waitForTimeout(12000);
 // 1. Account › New Opportunity
+if (cfg.mode !== 'quote') {
 await page.goto(`${base}/lightning/r/Account/${cfg.account}/view`, { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(15000);
 await page.getByRole('button', { name: 'New Opportunity', exact: true }).first().click(); await page.waitForTimeout(8000);
 console.log('OPP_FORM', JSON.stringify(await labels())); await shot('f1_new_opp_form');
 for (const [k, v] of Object.entries(cfg.opp.text || {})) { try { await fillByLabel(k, v); } catch (e) { console.log('NOFILL', k, String(e).slice(0, 120)); } }
 for (const [k, v] of Object.entries(cfg.opp.pick || {})) { try { await pickCombo(k, v); } catch (e) { console.log('NOPICK', k, String(e).slice(0, 120)); } }
 await shot('f2_new_opp_filled'); await save(); console.log('OPP_ERRORS', JSON.stringify(await errs())); await shot('f3_after_opp_save');
-let url = page.url(); console.log('URL', url); const oid = (url.match(/Opportunity\/(006\w{12,15})/) || [])[1]; console.log('OPP_ID', oid || '');
-if (oid) {
+}
+let url = page.url(); const oid = cfg.oppId;
+if (cfg.mode === 'quote' && oid) {
   await page.goto(`${base}/lightning/r/Opportunity/${oid}/view`, { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(15000);
   await page.getByRole('button', { name: 'New Quote', exact: true }).first().click(); await page.waitForTimeout(10000);
   console.log('QUOTE_FORM', JSON.stringify(await labels())); await shot('f4_new_quote_form');
