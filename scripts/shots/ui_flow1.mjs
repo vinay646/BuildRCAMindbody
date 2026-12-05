@@ -11,10 +11,12 @@ async function fillByLabel(lbl, val) {
   await box.click({ timeout: 6000 }); await box.fill(val); await page.waitForTimeout(500);
 }
 async function pickCombo(lbl, val) {
+  const sel = page.locator('[role="dialog"] select').filter({ has: page.locator(`option:text-is("${val}")`) });
+  if (await sel.count()) { await sel.first().selectOption({ label: val }); await page.waitForTimeout(500); return; }
   const c = page.locator('[role="dialog"]').getByLabel(lbl, { exact: false }).first(); await c.click({ timeout: 6000 }); await page.waitForTimeout(800);
   await page.getByRole('option', { name: val, exact: true }).first().click({ timeout: 6000 }); await page.waitForTimeout(500);
 }
-async function save() { await page.locator('[role="dialog"]').getByRole('button', { name: 'Save', exact: true }).first().click({ timeout: 8000 }); await page.waitForTimeout(12000); }
+async function save() { await page.locator('[role="dialog"]').getByRole('button', { name: /^(Save|Create)$/ }).first().click({ timeout: 8000 }); await page.waitForTimeout(12000); }
 const errs = async () => (await page.locator('[role="dialog"] .slds-has-error, [role="dialog"] .forceFormPageError, [role="dialog"] [role="alert"]').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
 await page.goto(front, { waitUntil: 'domcontentloaded', timeout: 90000 }); await page.waitForTimeout(12000);
 // 1. Account › New Opportunity
