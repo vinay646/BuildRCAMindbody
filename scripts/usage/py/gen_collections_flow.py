@@ -10,6 +10,7 @@ FAULT = "<faultConnector><targetReference>Email_Admin</targetReference></faultCo
 def cond(left, op, right):
     if isinstance(right, bool): r = f"<booleanValue>{'true' if right else 'false'}</booleanValue>"
     elif isinstance(right, (int, float)): r = f"<numberValue>{right}</numberValue>"
+    elif right.startswith('lit:'): r = f"<stringValue>{right[4:]}</stringValue>"
     elif right.startswith('$') or right[0].isupper() or right.startswith('v') or right.startswith('t') or right.startswith('f') or right.startswith('c'): r = f"<elementReference>{right}</elementReference>"
     else: r = f"<stringValue>{right}</stringValue>"
     return f"<conditions><leftValueReference>{left}</leftValueReference><operator>{op}</operator><rightValue>{r}</rightValue></conditions>"
@@ -111,7 +112,7 @@ el.append(("actionCalls", f"<actionCalls><name>P5_Start_Orchestration</name><lab
            f"<connector><targetReference>P5_Submit_Failed</targetReference></connector><faultConnector><targetReference>P5_Fallout_From_Fault</targetReference></faultConnector><flowTransactionModel>CurrentTransaction</flowTransactionModel>"
            f"<inputParameters><name>transactionId</name><value>{E('P5_Loop_Start.Id')}</value></inputParameters><inputParameters><name>orchestrationType</name><value>{S('Billing')}</value></inputParameters>"
            f"<nameSegment>orchestrateTransaction</nameSegment><storeOutputAutomatically>true</storeOutputAutomatically></actionCalls>"))
-decision("P5_Submit_Failed", "Submit failed?", [("Yes", "or", [cond("P5_Start_Orchestration.errorCode", "IsNull", False), cond("P5_Start_Orchestration.submitStatus", "EqualTo", "Error"), cond("P5_Start_Orchestration.submitStatus", "EqualTo", "Failed")], "P5_Fallout_Open")], "P5_Loop_Start")
+decision("P5_Submit_Failed", "Submit failed?", [("Yes", "or", [cond("P5_Start_Orchestration.errorCode", "IsNull", False), cond("P5_Start_Orchestration.submitStatus", "EqualTo", "lit:Error"), cond("P5_Start_Orchestration.submitStatus", "EqualTo", "lit:Failed")], "P5_Fallout_Open")], "P5_Loop_Start")
 assign("P5_Fallout_From_Fault", "Keep the fault message", [("tFailure", "Assign", E("$Flow.FaultMessage"))], "P5_Fallout_Open")
 decision("P5_Fallout_Open", "Fallout task already open for this plan?", [("Yes", "and", [cond("tFalloutOpen", "Contains", "P5_Loop_Start.Id")], "P5_Loop_Start")], "P5_Build_Fallout_Task")
 assign("P5_Build_Fallout_Task", "Build DRO Fallout task", [("vFallout.Subject", "Assign", E("cFalloutSubject")), ("vFallout.WhatId", "Assign", E("P5_Loop_Start.Id")), ("vFallout.OwnerId", "Assign", E("P5_Get_Fallout_Queue.Id")),
