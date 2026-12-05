@@ -73,7 +73,10 @@ def win(a, code, qty, tag):
     if not one(f"SELECT IsSyncing FROM Quote WHERE Id = '{qid}'").get("IsSyncing"): update("Opportunity", o, {"SyncedQuoteId": qid}); time.sleep(5)
     print(tag, "reprice", reprice(qid), one(f"SELECT Status, IsSyncing, GrandTotal FROM Quote WHERE Id = '{qid}'"))
     print(tag, "addresses", one(f"SELECT BillingStreet, ShippingStreet, Primary_Bill_To_Address__c, Primary_Ship_To_Address__c FROM Quote WHERE Id = '{qid}'"), "cpa", cp)
-    e = update("Opportunity", o, {"StageName": "Closed Won"}); time.sleep(60)
+    OF = {f["name"]: f for f in sf("sobject", "describe", "--sobject", "Opportunity").get("result", {}).get("fields", [])}
+    wr = next((n for n in OF if re.search(r"win.*reason", n, re.I)), None); won = {"StageName": "Closed Won"}
+    if wr: won[wr] = next((v["value"] for v in OF[wr].get("picklistValues", []) if v.get("active")), "Other") if OF[wr].get("picklistValues") else "QA test"
+    e = update("Opportunity", o, won); time.sleep(60)
     if e: raise SystemExit(f"STOP: {tag} Closed Won failed: {e}")
     od = one(f"SELECT Id, OrderNumber, Status FROM Order WHERE OpportunityId = '{o}'"); print(tag, "won", e, "order", od)
     if od and od.get("Status") != "Activated":
