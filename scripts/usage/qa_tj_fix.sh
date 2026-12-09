@@ -13,7 +13,7 @@ for row in \
   IFS='|' read -r A E U S <<< "$row"
   n=$(q "SELECT COUNT(Id) n FROM AssetRateCardEntry WHERE AssetId='$A'" | jq -r '.[0].n')
   if [ "$n" != "0" ]; then echo "asset $A already has $n"; continue; fi
-  sf data create record --sobject AssetRateCardEntry --values "AssetId=$A RateCardEntryId=$E RateCardId=$RC UsageResourceId=$U RateUnitOfMeasureId=$USD StartDate=$S BindingObjectRateOrder=1" --target-org target --json | jq -c "{asset: \"$A\", status, id: .result.id, message}"
+  sf data create record --sobject AssetRateCardEntry --values "AssetId=$A RateCardEntryId=$E StartDate=$S BindingObjectRateOrder=1" --target-org target --json | jq -c "{asset: \"$A\", status, id: .result.id, message}"
 done
 echo "ARCE NOW $(q "SELECT AssetId, Name FROM AssetRateCardEntry" | jq -c 'length')"
 [ "${DEPLOY_PATH#*:}" = "nodpe" ] && exit 0
