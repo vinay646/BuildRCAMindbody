@@ -27,7 +27,8 @@ pickv() { echo "$AD" | jq -r --arg f "$1" --arg w "$2" '[.fields[] | select(.nam
 VERT=$(pickv Vertical__c fitness); PAYV=$(pickv Payer__c self); LVL=$(pickv Account_Level__c location); REG=$(pickv MB_Region__c na)
 echo "vertical=$VERT payer=$PAYV level=$LVL region=$REG"
 ACCBODY=$(jq -nc --arg n "Usage Rate Test $STAMP" --arg v "$VERT" --arg p "$PAYV" --arg l "$LVL" --arg r "$REG" '{Name:$n, CurrencyIsoCode:"USD", BillingStreet:"1 Test Way", BillingCity:"Irvine", BillingState:"California", BillingPostalCode:"92618", BillingCountry:"United States", ShippingStreet:"1 Test Way", ShippingCity:"Irvine", ShippingState:"California", ShippingPostalCode:"92618", ShippingCountry:"United States"} + (if $v!="" then {Vertical__c:$v} else {} end) + (if $p!="" then {Payer__c:$p} else {} end) + (if $l!="" then {Account_Level__c:$l} else {} end) + (if $r!="" then {MB_Region__c:$r} else {} end)')
-ACC=$(rest POST /sobjects/Account "$ACCBODY" | jq -r '.id // (.[0].message // "failed")')
+AR=$(rest POST /sobjects/Account "$ACCBODY"); echo "ACCOUNT RESPONSE $(echo "$AR" | tr -d '\n' | head -c 600)"
+ACC=$(echo "$AR" | jq -r 'if type=="object" then (.id // "") else "" end' 2>/dev/null)
 echo "account=$ACC"; case "$ACC" in 001*) ;; *) exit 0;; esac
 CON=$(sf data create record --sobject Contact --values "FirstName=Usage LastName=RateTest Email=usage.ratetest@example.com AccountId=$ACC Billing_contact__c=true" --target-org target --json | jq -r '.result.id // .message')
 OPP=$(sf data create record --sobject Opportunity --values "Name='Usage Rate Test $STAMP' AccountId=$ACC StageName=Prospecting CloseDate=$(date -u +%Y-%m-%d) Pricebook2Id=$PB CurrencyIsoCode=USD" --target-org target --json | jq -r '.result.id // .message')
