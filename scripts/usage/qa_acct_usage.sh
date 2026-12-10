@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Read-only: full usage chain for one account (ACC in DEPLOY_PATH after ':' or default)
-ACC=${DEPLOY_PATH#*:}; [ "$ACC" = "$DEPLOY_PATH" ] && ACC=001i800000D2HgQAAV
+ACC=${ACC:-001i800000D2HgQAAV}
 q() { sf data query --query "$1" --target-org target --json 2>/dev/null | jq -c '[.result.records[]? | del(.attributes)] // .message'; }
 clean='[.[] | with_entries(select(.value != null and (.key|test("LastModified|System|IsDeleted|CreatedById|OwnerId|LastViewed|LastReferenced|attributes")|not)))]'
-echo "ACCOUNT $(q "SELECT Name, CurrencyIsoCode, MB_Region__c, BillingCountry, Payer_Type__c FROM Account WHERE Id='$ACC'")"
+echo "ACCOUNT $(q "SELECT Name, CurrencyIsoCode, MB_Region__c, BillingCountry FROM Account WHERE Id='$ACC'")"
 echo "ORDERS $(q "SELECT OrderNumber, Status, CurrencyIsoCode, Billing_Account__c, ActivatedDate FROM Order WHERE AccountId='$ACC'")"
 echo "ASSETS $(q "SELECT Id, Name, Product2.ProductCode, CurrencyIsoCode, LifecycleStartDate, LifecycleEndDate, CurrentQuantity FROM Asset WHERE AccountId='$ACC'")"
 IDS=$(q "SELECT Id FROM Asset WHERE AccountId='$ACC'" | jq -r '[.[].Id | "'"+.+"'"] | join(",")'); [ -z "$IDS" ] && IDS="'x'"
