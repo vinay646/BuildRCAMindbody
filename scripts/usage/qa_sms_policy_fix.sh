@@ -24,7 +24,7 @@ echo "pb=$PB prod=$PROD pbe=$PBE"; [ -z "$PBE" ] && { echo "no Term Monthly USD 
 STAMP=$(date -u +%m%d-%H%M)
 AD=$(rest GET /sobjects/Account/describe)
 pickv() { echo "$AD" | jq -r --arg f "$1" --arg w "$2" '[.fields[] | select(.name==$f) | .picklistValues[] | select(.active) | .value] as $v | (($v | map(select(ascii_downcase | contains($w|ascii_downcase))) | .[0]) // $v[0] // empty)'; }
-VERT=$(pickv Vertical__c fitness); PAYV=$(pickv Payer__c self); LVL=$(pickv Account_Level__c location); REG=$(pickv MB_Region__c na)
+VERT=$(pickv Vertical__c fitness); PAYV=$(pickv Payer__c self); LVL=$(pickv Account_Level__c corporate); REG=$(pickv MB_Region__c na)
 echo "vertical=$VERT payer=$PAYV level=$LVL region=$REG"
 ACCBODY=$(jq -nc --arg n "Usage Rate Test $STAMP" --arg v "$VERT" --arg p "$PAYV" --arg l "$LVL" --arg r "$REG" '{Name:$n, CurrencyIsoCode:"USD", BillingStreet:"1 Test Way", BillingCity:"Irvine", BillingState:"California", BillingPostalCode:"92618", BillingCountry:"United States", ShippingStreet:"1 Test Way", ShippingCity:"Irvine", ShippingState:"California", ShippingPostalCode:"92618", ShippingCountry:"United States"} + (if $v!="" then {Vertical__c:$v} else {} end) + (if $p!="" then {Payer__c:$p} else {} end) + (if $l!="" then {Account_Level__c:$l} else {} end) + (if $r!="" then {MB_Region__c:$r} else {} end)')
 AR=$(rest POST /sobjects/Account "$ACCBODY"); echo "ACCOUNT RESPONSE $(echo "$AR" | tr -d '\n' | head -c 600)"
