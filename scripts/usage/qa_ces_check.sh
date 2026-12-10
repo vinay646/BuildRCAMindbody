@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+q() { sf data query --query "$1" --target-org target --json 2>/dev/null | jq -c '[.result.records[]? | del(.attributes)] // .message'; }
+echo "CES PARTS $(q "SELECT CreatedDate, BatchJobId, Name, Status, InputRecordCount, OutputRecordCount, FailedRecordCount FROM BatchJobPart WHERE CreatedDate = LAST_N_DAYS:1 AND Name LIKE 'Create Empty%' ORDER BY CreatedDate DESC LIMIT 6" | jq -c '[.[] | [.CreatedDate[0:19], .BatchJobId, .Status, .InputRecordCount, .OutputRecordCount, .FailedRecordCount]]')"
+echo "CES FAILED $(q "SELECT CreatedDate, Record, ErrorDescription FROM BatchJobPartFailedRecord WHERE CreatedDate = LAST_N_DAYS:1 ORDER BY CreatedDate DESC LIMIT 6" | jq -c '[.[] | [.CreatedDate[0:19], .Record, .ErrorDescription]]')"
+echo "UEA 1970 $(q "SELECT Id, Name, Account.Name, GrantBindingTargetId FROM UsageEntitlementAccount WHERE BillingPeriodStartDateTime < 2000-01-01T00:00:00Z" | jq -c '[.[] | [.Id, .Name, .Account.Name, .GrantBindingTargetId]]')"
+echo "ASSETS WITHOUT RATE $(q "SELECT Id, Name, Account.Name, Product2.ProductCode, CreatedDate FROM Asset WHERE Product2.ProductCode IN ('MB-SMS','MB-PAY','MB-MKT') AND Id NOT IN (SELECT AssetId FROM AssetRateCardEntry)" | jq -c '[.[] | [.Id, .Account.Name, .Product2.ProductCode, .CreatedDate[0:10]]]')"
