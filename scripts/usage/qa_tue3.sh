@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+q() { sf data query --query "$1" --target-org target --json 2>/dev/null | jq -c '[.result.records[]? | del(.attributes)] // .message'; }
+echo "FAILED UEAS $(q "SELECT Id, Name, Account.Name, GrantBindingTargetId, BillingPeriodStartDateTime, IsDeleted, CreatedDate FROM UsageEntitlementAccount WHERE Id IN ('1Gvi80000000agDCAQ','1Gvi80000000ahpCAA','1Gvi80000000ajRCAQ','1Gvi80000000aY9CAI')" | jq -c '[.[] | [.Id, .Name, .Account.Name, .GrantBindingTargetId, .BillingPeriodStartDateTime, .CreatedDate[0:19]]]')"
+echo "ALL ROWS $(sf data query --query "SELECT Id, Name, GrantBindingTargetId, IsDeleted FROM UsageEntitlementAccount WHERE Id IN ('1Gvi80000000ahpCAA','1Gvi80000000ajRCAQ','1Gvi80000000agDCAQ')" --all-rows --target-org target --json 2>/dev/null | jq -c '[.result.records[]? | del(.attributes)] // .message')"
+echo "UEA BY ASSET $(q "SELECT Name, GrantBindingTargetId, AccountId FROM UsageEntitlementAccount WHERE GrantBindingTargetId IN ('02ii8000000F8WjAAK','02ii8000000F8QHAA0')")"
