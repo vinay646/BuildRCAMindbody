@@ -2,7 +2,7 @@
 # CHANGES QA (test data): quote with location groups and mixed tiers -> order -> activation; checks location on every record
 API="/services/data/v$ORG_API"
 q() { sf data query --query "$1" --target-org target --json 2>/dev/null | jq -c '[.result.records[]? | del(.attributes) | walk(if type=="object" then del(.attributes) else . end)] // .message'; }
-rest() { sf api request rest "$API$2" --method "$1" ${3:+--body "$3"} --target-org target 2>&1; }
+rest() { sf api request rest "$API$2" --method "$1" ${3:+--body "$3"} --header "Sforce-Duplicate-Rule-Header: allowSave=true" --target-org target 2>&1; }
 echo "== 1. hierarchy (new): corporate -> region -> franchisee -> 2 locations"
 AD=$(rest GET /sobjects/Account/describe)
 pickv() { echo "$AD" | jq -r --arg f "$1" --arg w "$2" '[.fields[] | select(.name==$f) | .picklistValues[] | select(.active) | .value] as $v | (($v | map(select(ascii_downcase | contains($w|ascii_downcase))) | .[0]) // $v[0] // empty)'; }
