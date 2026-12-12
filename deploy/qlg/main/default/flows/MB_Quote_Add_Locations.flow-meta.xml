@@ -122,7 +122,7 @@
         <label>Loop selected locations</label>
         <locationX>314</locationX>
         <locationY>674</locationY>
-        <collectionReference>Pick_Locations.Locations_Table.selectedRows</collectionReference>
+        <collectionReference>Locations_Table.selectedRows</collectionReference>
         <iterationOrder>Asc</iterationOrder>
         <nextValueConnector><targetReference>Get_Same_Group</targetReference></nextValueConnector>
         <noMoreValuesConnector><targetReference>Any_Added</targetReference></noMoreValuesConnector>

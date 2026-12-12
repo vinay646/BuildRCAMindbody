@@ -135,7 +135,6 @@
         <locationX>56</locationX>
         <locationY>0</locationY>
         <connector><targetReference>Get_Order_Item</targetReference></connector>
-        <filterFormula>NOT(ISBLANK({!$Record.ReferenceEntityItemId}))</filterFormula>
         <object>AssetActionSource</object>
         <recordTriggerType>Create</recordTriggerType>
         <triggerType>RecordAfterSave</triggerType>
