@@ -326,7 +326,7 @@
             </inputParameters>
             <inputParameters>
                 <name>columns</name>
-                <value><stringValue>{cols}</stringValue></value>
+                <value><stringValue>[{&quot;apiName&quot;:&quot;Name&quot;,&quot;guid&quot;:&quot;column-1&quot;,&quot;editable&quot;:false,&quot;hasCustomHeaderLabel&quot;:true,&quot;customHeaderLabel&quot;:&quot;Location&quot;,&quot;wrapText&quot;:true,&quot;order&quot;:0,&quot;label&quot;:&quot;Account Name&quot;,&quot;type&quot;:&quot;text&quot;},{&quot;apiName&quot;:&quot;BillingCity&quot;,&quot;guid&quot;:&quot;column-2&quot;,&quot;editable&quot;:false,&quot;hasCustomHeaderLabel&quot;:true,&quot;customHeaderLabel&quot;:&quot;City&quot;,&quot;wrapText&quot;:true,&quot;order&quot;:1,&quot;label&quot;:&quot;Billing City&quot;,&quot;type&quot;:&quot;text&quot;}]</stringValue></value>
             </inputParameters>
             <inputParameters>
                 <name>shouldDisplayLabel</name>
@@ -356,7 +356,7 @@
         <allowPause>false</allowPause>
         <fields>
             <name>Done_Text</name>
-            <fieldText>&lt;p&gt;{{!addedCount}} location group(s) added. Locations already on the quote were skipped. Open &lt;b&gt;Browse Catalogs&lt;/b&gt; and add each location&apos;s plan into its group.&lt;/p&gt;</fieldText>
+            <fieldText>&lt;p&gt;{!addedCount} location group(s) added. Locations already on the quote were skipped. Open &lt;b&gt;Browse Catalogs&lt;/b&gt; and add each location&apos;s plan into its group.&lt;/p&gt;</fieldText>
             <fieldType>DisplayText</fieldType>
         </fields>
         <showFooter>true</showFooter>
