@@ -3,11 +3,18 @@
 API="/services/data/v$ORG_API"
 q() { sf data query --query "$1" --target-org target --json 2>/dev/null | jq -c '[.result.records[]? | del(.attributes) | walk(if type=="object" then del(.attributes) else . end)] // .message'; }
 rest() { sf api request rest "$API$2" --method "$1" ${3:+--body "$3"} --target-org target 2>&1; }
-echo "== 1. hierarchy"
-R=$(q "SELECT Root_Account__c r, COUNT(Id) n FROM Account WHERE Account_Level__c='Location' AND Root_Account__c != null AND CurrencyIsoCode='USD' GROUP BY Root_Account__c HAVING COUNT(Id) >= 2 ORDER BY COUNT(Id) DESC LIMIT 1" | jq -r '.[0].r // empty')
-echo "root=$R $(q "SELECT Name, CurrencyIsoCode, Payer__c FROM Account WHERE Id='$R'")"
-LOCS=$(q "SELECT Id, Name, Resolved_Payer_Id__c FROM Account WHERE Root_Account__c='$R' AND Account_Level__c='Location' ORDER BY Name LIMIT 3"); echo "LOCATIONS $LOCS"
-L1=$(echo "$LOCS" | jq -r '.[0].Id'); L2=$(echo "$LOCS" | jq -r '.[1].Id'); N1=$(echo "$LOCS" | jq -r '.[0].Name'); N2=$(echo "$LOCS" | jq -r '.[1].Name')
+echo "== 1. hierarchy (new): corporate -> region -> franchisee -> 2 locations"
+AD=$(rest GET /sobjects/Account/describe)
+pickv() { echo "$AD" | jq -r --arg f "$1" --arg w "$2" '[.fields[] | select(.name==$f) | .picklistValues[] | select(.active) | .value] as $v | (($v | map(select(ascii_downcase | contains($w|ascii_downcase))) | .[0]) // $v[0] // empty)'; }
+SELF=$(pickv Payer__c self); PARENT=$(pickv Payer__c parent); VERT=$(pickv Vertical__c fitness); REG=$(pickv Region__c na)
+ST=$(date -u +%m%d%H%M)
+mk() { jq -nc --arg n "$1" --arg l "$2" --arg p "$3" --arg par "$4" --arg v "$VERT" --arg r "$REG" --arg st "$5" '{Name:$n, CurrencyIsoCode:"USD", Account_Level__c:$l, Payer__c:$p, Vertical__c:$v, Region__c:$r, BillingStreet:$st, BillingCity:"Austin", BillingState:"Texas", BillingPostalCode:"73301", BillingCountry:"United States", ShippingStreet:$st, ShippingCity:"Austin", ShippingState:"Texas", ShippingPostalCode:"73301", ShippingCountry:"United States"} + (if $par != "" then {ParentId:$par} else {} end)' | { read -r B; rest POST /sobjects/Account "$B" | jq -r '.id // (.[0].message // "ERR")'; }; }
+R=$(mk "Groups Test Corp $ST" Corporate "$SELF" "" "1 Corp Way"); RG=$(mk "Groups Test Region $ST" Region "$PARENT" "$R" "2 Region Way"); FR=$(mk "Groups Test Franchise $ST" Franchisee "$PARENT" "$RG" "3 Franchise Way")
+L1=$(mk "Groups Test Downtown $ST" Location "$PARENT" "$FR" "10 Downtown St"); L2=$(mk "Groups Test Uptown $ST" Location "$PARENT" "$FR" "20 Uptown Ave")
+echo "root=$R region=$RG franchise=$FR loc1=$L1 loc2=$L2"
+sleep 20
+echo "LOCATIONS $(q "SELECT Id, Name, Root_Account__c, Resolved_Payer_Id__c FROM Account WHERE Id IN ('$L1','$L2')")"
+N1="Groups Test Downtown $ST"; N2="Groups Test Uptown $ST"
 S1=$(q "SELECT Id FROM ContactPointAddress WHERE ParentId='$L1' AND AddressType IN ('Shipping','Both') LIMIT 1" | jq -r '.[0].Id // empty'); S2=$(q "SELECT Id FROM ContactPointAddress WHERE ParentId='$L2' AND AddressType IN ('Shipping','Both') LIMIT 1" | jq -r '.[0].Id // empty')
 echo "shipto1=$S1 shipto2=$S2"
 CON=$(q "SELECT Id FROM Contact WHERE AccountId='$R' AND Billing_contact__c = true LIMIT 1" | jq -r '.[0].Id // empty')
