@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<QuickAction xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Creates one quote line group per selected location (CFG-04).</description>
+    <flowDefinition>MB_Quote_Add_Locations</flowDefinition>
+    <label>Add Locations</label>
+    <optionsCreateFeedItem>false</optionsCreateFeedItem>
+    <type>Flow</type>
+</QuickAction>

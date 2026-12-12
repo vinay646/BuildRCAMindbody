@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <assignments>
+        <name>Set_Location</name>
+        <label>Set location</label>
+        <locationX>176</locationX>
+        <locationY>287</locationY>
+        <assignmentItems>
+            <assignToReference>$Record.Location_Account__c</assignToReference>
+            <operator>Assign</operator>
+            <value><elementReference>fLocation</elementReference></value>
+        </assignmentItems>
+    </assignments>
+    <description>Copies the location account to the order item from its quote line, or else from its order item group.</description>
+    <environments>Default</environments>
+    <formulas>
+        <name>fLocation</name>
+        <dataType>String</dataType>
+        <expression>BLANKVALUE({!$Record.QuoteLineItem.Location_Account__c}, {!$Record.OrderItemGroup.Location_Account__c})</expression>
+    </formulas>
+    <interviewLabel>MB OI Location From Quote Line {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>MB OI Location From Quote Line</label>
+    <processMetadataValues>
+        <name>BuilderType</name>
+        <value><stringValue>LightningFlowBuilder</stringValue></value>
+    </processMetadataValues>
+    <processMetadataValues>
+        <name>CanvasMode</name>
+        <value><stringValue>AUTO_LAYOUT_CANVAS</stringValue></value>
+    </processMetadataValues>
+    <processType>AutoLaunchedFlow</processType>
+    <start>
+        <locationX>50</locationX>
+        <locationY>0</locationY>
+        <connector><targetReference>Set_Location</targetReference></connector>
+        <filterFormula>AND(ISBLANK({!$Record.Location_Account__c}), OR(NOT(ISBLANK({!$Record.QuoteLineItemId})), NOT(ISBLANK({!$Record.OrderItemGroupId}))))</filterFormula>
+        <object>OrderItem</object>
+        <recordTriggerType>Create</recordTriggerType>
+        <triggerType>RecordBeforeSave</triggerType>
+    </start>
+    <status>Active</status>
+</Flow>
