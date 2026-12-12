@@ -9,4 +9,4 @@ PS=$(sf data query --query "SELECT Id FROM PermissionSet WHERE Name='MB_Location
 #for U in $(sf data query --query "SELECT Id FROM User WHERE IsActive = true AND Profile.Name = 'System Administrator'" --target-org target --json | jq -r '.result.records[].Id'); do
 #  sf data create record --sobject PermissionSetAssignment --values "PermissionSetId=$PS AssigneeId=$U" --target-org target --json 2>&1 | jq -c '{user:"'$U'", status, err: .message}' 
 #done
-echo "FLOWS ACTIVE $(sf data query --query "SELECT ApiName, IsActive FROM FlowDefinitionView WHERE ApiName LIKE 'MB_%Location%' OR ApiName = 'MB_Quote_Line_One_Plan_No_Duplicates' OR ApiName = 'MB_Quote_Add_Locations'" --target-org target --json | jq -c '[.result.records[] | [.ApiName, .IsActive]]')"
+echo "FLOWS ACTIVE $(sf data query --query "SELECT ApiName, IsActive FROM FlowDefinitionView WHERE ApiName LIKE 'MB_%Location%' OR ApiName = 'MB_Quote_Line_One_Plan_No_Duplicates' OR ApiName = 'MB_Quote_Add_Locations' OR ApiName = 'Validate_Single_Bundle_Per_Quote'" --target-org target --json | jq -c '[.result.records[] | [.ApiName, .IsActive]]')"
