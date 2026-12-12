@@ -26,11 +26,17 @@ BODY=$(jq -nc --arg opp "$OPP" --arg pb "$PB" --arg con "$CON" --arg d "$D" --ar
 echo "PLACE $(rest POST /connect/rev/sales-transaction/actions/place "$BODY" | tr -d '\n' | head -c 700)"
 QUOTE=$(q "SELECT Id FROM Quote WHERE OpportunityId='$OPP' LIMIT 1" | jq -r '.[0].Id // empty'); echo "quote=$QUOTE"; [ -z "$QUOTE" ] && exit 0
 sleep 5
+# PST drops custom fields on QuoteLineGroup: set location like the Add Locations action does (DML), then touch lines so the QLI flow copies it
+for G in $(q "SELECT Id, SortOrder FROM QuoteLineGroup WHERE QuoteId='$QUOTE'" | jq -r '.[] | "\(.Id):\(.SortOrder)"'); do
+  GI=${G%%:*}; if [ "${G##*:}" = "1" ]; then LA=$L1; SA=$S1; else LA=$L2; SA=$S2; fi
+  echo "SETLOC $GI $(rest PATCH /sobjects/QuoteLineGroup/$GI "{\"Location_Account__c\":\"$LA\",\"Ship_To_Address__c\":\"$SA\"}" | tr -d '\n' | head -c 200)"
+done
+for LI in $(q "SELECT Id FROM QuoteLineItem WHERE QuoteId='$QUOTE'" | jq -r '.[].Id'); do echo "TOUCH $LI $(rest PATCH /sobjects/QuoteLineItem/$LI '{"Quantity":1}' | tr -d '\n' | head -c 200)"; done
 echo "GROUPS $(q "SELECT Name, SortOrder, Location_Account__r.Name, Ship_To_Address__c, SummarySubtotal FROM QuoteLineGroup WHERE QuoteId='$QUOTE'")"
 echo "LINES $(q "SELECT Product2.ProductCode, QuoteLineGroup.Name, Location_Account__r.Name, NetTotalPrice FROM QuoteLineItem WHERE QuoteId='$QUOTE'")"
 NL=$(q "SELECT COUNT(Id) n FROM QuoteLineItem WHERE QuoteId='$QUOTE'" | jq -r '.[0].n'); [ "$NL" = "0" ] && { echo "STOP: quote has no lines"; exit 0; }
 echo "== 3. negative: second plan in the first group"
-NEG=$(jq -nc --arg q "$QUOTE" --argjson a "$ACC" --arg d "$D" --arg e "$E" --arg g "$(q "SELECT Id FROM QuoteLineGroup WHERE QuoteId='$QUOTE' AND SortOrder=1" | jq -r '.[0].Id')" '{pricingPref: "Skip", configurationPref: {configurationMethod: "Skip"}, taxPref: "Skip", graph: {graphId: "neg", records: [{referenceId: "n1", record: {attributes: {type: "QuoteLineItem", method: "POST"}, QuoteId: $q, QuoteLineGroupId: $g, Product2Id: $a.Product2Id, PricebookEntryId: $a.Id, Quantity: 1, UnitPrice: 269, StartDate: $d, EndDate: $e, PeriodBoundary: "Anniversary", BillingFrequency: "Monthly"}}]}}')
+NEG=$(jq -nc --arg q "$QUOTE" --argjson a "$ACC" --arg d "$D" --arg e "$E" --arg g "$(q "SELECT Id FROM QuoteLineGroup WHERE QuoteId='$QUOTE' AND SortOrder=1" | jq -r '.[0].Id')" '{pricingPref: "Skip", configurationPref: {configurationMethod: "Skip"}, taxPref: "Skip", graph: {graphId: "neg", records: [{referenceId: "q1", record: {attributes: {type: "Quote", method: "PATCH", id: $q}}}, {referenceId: "n1", record: {attributes: {type: "QuoteLineItem", method: "POST"}, QuoteId: $q, QuoteLineGroupId: $g, Product2Id: $a.Product2Id, PricebookEntryId: $a.Id, Quantity: 1, UnitPrice: 269, StartDate: $d, EndDate: $e, PeriodBoundary: "Anniversary", BillingFrequency: "Monthly"}}]}}')
 echo "NEG $(rest POST /connect/rev/sales-transaction/actions/place "$NEG" | tr -d '\n' | head -c 700)"
 echo "LINES AFTER NEG $(q "SELECT COUNT(Id) n FROM QuoteLineItem WHERE QuoteId='$QUOTE'")"
 echo "== 4. order and activation"
@@ -39,7 +45,7 @@ sleep 15
 ORDERS=$(q "SELECT Id, OrderNumber FROM Order WHERE QuoteId='$QUOTE'"); echo "ORDERS $ORDERS"
 for O in $(echo "$ORDERS" | jq -r '.[].Id'); do
   sf data update record --sobject Order --record-id $O --values "Billing_Account__c=$R" --target-org target --json | jq -c '{status, message}'
-  sf data update record --sobject Order --record-id $O --values "Status=Activated" --target-org target --json | jq -c '{status, message}'
+  sf data update record --sobject Order --record-id $O --values "Status=Activated" --target-org target --json | jq -c '{status, message, data: (.data // .error.data // null)}' | head -c 1500
 done
 sleep 120
 for O in $(echo "$ORDERS" | jq -r '.[].Id'); do
