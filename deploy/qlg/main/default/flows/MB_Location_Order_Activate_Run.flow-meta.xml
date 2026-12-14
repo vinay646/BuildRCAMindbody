@@ -60,7 +60,7 @@
         <defaultConnector><targetReference>Has_Contract</targetReference></defaultConnector>
         <defaultConnectorLabel>No</defaultConnectorLabel>
         <rules>
-            <name>Errors</name>
+            <name>Has_Errors</name>
             <conditionLogic>or</conditionLogic>
             <conditions>
                 <leftValueReference>errors</leftValueReference>
