@@ -34,7 +34,7 @@
             <label>Ready</label>
         </rules>
     </decisions>
-    <description>Location orders (one order per location group): activates the order as soon as it is ready - its order products are in and priced, and it is set up for its location (MB Order Location Payer: Account = the location, Billing Account = the payer). Starts when such a Draft order's pricing completes or its account changes, then runs MB Location Order Activate Run (contract from the order, contract activated, order activated). Orders holding several locations are left alone. Replaces the 2-minute wait of MB Location Order Activate.</description>
+    <description>Location orders (one order per location group): activates the order as soon as it is ready - its order products are in and priced, and it is set up for its location (MB Order Location Payer: Account = the location, Billing Account = the payer). Starts once, when a Draft order from a quote becomes ready: Billing Account set (location setup) and pricing completed, then runs MB Location Order Activate Run (contract from the order, contract activated, order activated). Orders holding several locations are left alone. Replaces the 2-minute wait of MB Location Order Activate.</description>
     <environments>Default</environments>
     <interviewLabel>MB Location Order Activate Now {!$Flow.CurrentDateTime}</interviewLabel>
     <label>MB Location Order Activate Now</label>
@@ -133,7 +133,8 @@
     <start>
         <locationX>50</locationX>
         <locationY>0</locationY>
-        <filterFormula>AND(ISPICKVAL({!$Record.Status}, &quot;Draft&quot;), NOT(ISBLANK({!$Record.QuoteId})), NOT(ISBLANK({!$Record.Billing_Account__c})), BEGINS(TEXT({!$Record.CalculationStatus}), &quot;Completed&quot;), OR(ISCHANGED({!$Record.CalculationStatus}), ISCHANGED({!$Record.AccountId})))</filterFormula>
+        <doesRequireRecordChangedToMeetCriteria>true</doesRequireRecordChangedToMeetCriteria>
+        <filterFormula>AND(ISPICKVAL({!$Record.Status}, &quot;Draft&quot;), NOT(ISBLANK({!$Record.QuoteId})), NOT(ISBLANK({!$Record.Billing_Account__c})), BEGINS(TEXT({!$Record.CalculationStatus}), &quot;Completed&quot;))</filterFormula>
         <object>Order</object>
         <recordTriggerType>Update</recordTriggerType>
         <scheduledPaths>
