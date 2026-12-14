@@ -1,11 +1,15 @@
 /**
- * Add Locations: the Location accounts under the quote's account, down the hierarchy (Corporate > Region > Franchise >
- * Location, up to 4 levels below). A Corporate quote lists every location in the group, a Region quote the locations of
- * its franchises, a Franchise quote its own locations, a Location quote only itself.
+ * Add Locations: the franchises and locations under the quote's account, down the hierarchy (Corporate > Region >
+ * Franchise > Location, up to 4 levels below); regions are never listed. A Corporate quote lists its franchises and
+ * locations, a Region quote the franchises and locations under it, a Franchise quote its locations, a Location quote
+ * only itself. Franchises come first.
  * Each returned account's Site (in memory only, never saved) holds where it sits, e.g. "West Region > Franchise A",
  * for the picker's "Under" column.
  */
 public with sharing class MbLocationsUnder {
+    /** Levels a rep can quote as a location group: franchises and locations (regions are never listed). */
+    public static final Set<String> PICKABLE = new Set<String>{ 'Franchisee', 'Franchise', 'Location' };
+
     public class Request {
         @InvocableVariable(label='Account Id' required=true)
         public String accountId;
@@ -30,13 +34,13 @@ public with sharing class MbLocationsUnder {
 
     public static List<Account> under(Id accountId) {
         List<Account> rows = [
-            SELECT Id, Name, BillingCity, Site, ParentId, Parent.Name, Parent.ParentId, Parent.Parent.Name,
+            SELECT Id, Name, BillingCity, Site, Account_Level__c, ParentId, Parent.Name, Parent.ParentId, Parent.Parent.Name,
                    Parent.Parent.ParentId, Parent.Parent.Parent.Name, Parent.Parent.Parent.ParentId
             FROM Account
-            WHERE Account_Level__c = 'Location'
-              AND (Id = :accountId OR ParentId = :accountId OR Parent.ParentId = :accountId
+            WHERE Account_Level__c IN :PICKABLE
+              AND ((Id = :accountId AND Account_Level__c = 'Location') OR ParentId = :accountId OR Parent.ParentId = :accountId
                    OR Parent.Parent.ParentId = :accountId OR Parent.Parent.Parent.ParentId = :accountId)
-            ORDER BY Name
+            ORDER BY Account_Level__c, Name
             LIMIT 2000
         ];
         for (Account a : rows) {

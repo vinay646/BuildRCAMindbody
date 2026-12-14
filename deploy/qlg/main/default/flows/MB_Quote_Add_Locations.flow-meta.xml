@@ -300,7 +300,7 @@
         <connector><targetReference>Choose_Plans</targetReference></connector>
         <fields>
             <name>Intro</name>
-            <fieldText>&lt;p&gt;Pick the locations to quote. One group is created per location, with its Ship-To address. On the next screen, pick each location&apos;s plan.&lt;/p&gt;</fieldText>
+            <fieldText>&lt;p&gt;Pick the franchises and locations to quote. One group is created per pick, with its Ship-To address. On the next screen, pick each location&apos;s plan.&lt;/p&gt;</fieldText>
             <fieldType>DisplayText</fieldType>
         </fields>
         <fields>
@@ -313,7 +313,7 @@
             <fieldType>ComponentInstance</fieldType>
             <inputParameters>
                 <name>label</name>
-                <value><stringValue>Locations under this quote&apos;s account</stringValue></value>
+                <value><stringValue>Franchises and locations under this quote&apos;s account</stringValue></value>
             </inputParameters>
             <inputParameters>
                 <name>selectionMode</name>
@@ -329,7 +329,7 @@
             </inputParameters>
             <inputParameters>
                 <name>columns</name>
-                <value><stringValue>[{&quot;apiName&quot;:&quot;Name&quot;,&quot;guid&quot;:&quot;column-1&quot;,&quot;editable&quot;:false,&quot;hasCustomHeaderLabel&quot;:true,&quot;customHeaderLabel&quot;:&quot;Location&quot;,&quot;wrapText&quot;:true,&quot;order&quot;:0,&quot;label&quot;:&quot;Account Name&quot;,&quot;type&quot;:&quot;text&quot;},{&quot;apiName&quot;:&quot;Site&quot;,&quot;guid&quot;:&quot;column-3&quot;,&quot;editable&quot;:false,&quot;hasCustomHeaderLabel&quot;:true,&quot;customHeaderLabel&quot;:&quot;Under&quot;,&quot;wrapText&quot;:true,&quot;order&quot;:1,&quot;label&quot;:&quot;Account Site&quot;,&quot;type&quot;:&quot;text&quot;},{&quot;apiName&quot;:&quot;BillingCity&quot;,&quot;guid&quot;:&quot;column-2&quot;,&quot;editable&quot;:false,&quot;hasCustomHeaderLabel&quot;:true,&quot;customHeaderLabel&quot;:&quot;City&quot;,&quot;wrapText&quot;:true,&quot;order&quot;:2,&quot;label&quot;:&quot;Billing City&quot;,&quot;type&quot;:&quot;text&quot;}]</stringValue></value>
+                <value><stringValue>[{&quot;apiName&quot;:&quot;Name&quot;,&quot;guid&quot;:&quot;column-1&quot;,&quot;editable&quot;:false,&quot;hasCustomHeaderLabel&quot;:true,&quot;customHeaderLabel&quot;:&quot;Location&quot;,&quot;wrapText&quot;:true,&quot;order&quot;:0,&quot;label&quot;:&quot;Account Name&quot;,&quot;type&quot;:&quot;text&quot;},{&quot;apiName&quot;:&quot;Account_Level__c&quot;,&quot;guid&quot;:&quot;column-4&quot;,&quot;editable&quot;:false,&quot;hasCustomHeaderLabel&quot;:true,&quot;customHeaderLabel&quot;:&quot;Type&quot;,&quot;wrapText&quot;:true,&quot;order&quot;:1,&quot;label&quot;:&quot;Account Level&quot;,&quot;type&quot;:&quot;text&quot;},{&quot;apiName&quot;:&quot;Site&quot;,&quot;guid&quot;:&quot;column-3&quot;,&quot;editable&quot;:false,&quot;hasCustomHeaderLabel&quot;:true,&quot;customHeaderLabel&quot;:&quot;Under&quot;,&quot;wrapText&quot;:true,&quot;order&quot;:2,&quot;label&quot;:&quot;Account Site&quot;,&quot;type&quot;:&quot;text&quot;},{&quot;apiName&quot;:&quot;BillingCity&quot;,&quot;guid&quot;:&quot;column-2&quot;,&quot;editable&quot;:false,&quot;hasCustomHeaderLabel&quot;:true,&quot;customHeaderLabel&quot;:&quot;City&quot;,&quot;wrapText&quot;:true,&quot;order&quot;:3,&quot;label&quot;:&quot;Billing City&quot;,&quot;type&quot;:&quot;text&quot;}]</stringValue></value>
             </inputParameters>
             <inputParameters>
                 <name>shouldDisplayLabel</name>
