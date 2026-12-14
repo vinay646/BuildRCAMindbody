@@ -64,6 +64,9 @@ public inherited sharing class MbAddLocationPlans {
             return res;
         }
         String frequency = quoteBillingFrequency(q.Id);
+        Date startDate = quoteStartDate(q.Id);
+        Integer term = q.RLM_TermMonths__c.intValue();
+        Date endDate = startDate.addMonths(term).addDays(-1);
 
         Map<Id, QuoteLineGroup> groupByLocation = new Map<Id, QuoteLineGroup>();
         for (QuoteLineGroup g : [SELECT Id, Name, Location_Account__c FROM QuoteLineGroup
@@ -101,7 +104,8 @@ public inherited sharing class MbAddLocationPlans {
             RevSalesTrxn.RecordResource line = new RevSalesTrxn.RecordResource(QuoteLineItem.getSObjectType(), 'POST');
             line.fieldValues = new Map<String, Object>{
                 'QuoteId' => q.Id, 'QuoteLineGroupId' => g.Id, 'Product2Id' => e.Product2Id, 'PricebookEntryId' => e.Id,
-                'Quantity' => 1, 'PeriodBoundary' => 'Anniversary', 'BillingFrequency' => frequency
+                'Quantity' => 1, 'PeriodBoundary' => 'Anniversary', 'BillingFrequency' => frequency,
+                'StartDate' => startDate, 'EndDate' => endDate, 'SubscriptionTerm' => term, 'SubscriptionTermUnit' => 'Months'
             };
             records.add(new RevSalesTrxn.RecordWithReferenceRequest('refLine' + (n++), line));
             added.add(PLAN_NAMES.get(code) + ' at ' + g.Name);
@@ -113,10 +117,15 @@ public inherited sharing class MbAddLocationPlans {
             config.executeConfigurationRules = true;
             config.validateProductCatalog = true;
             config.validateAmendRenewCancel = true;
-            Object response = RevSalesTrxn.PlaceSalesTransactionExecutor.execute(
-                new RevSalesTrxn.GraphRequest('mbAddLocationPlans', records),
-                RevSalesTrxn.PricingPreferenceEnum.FORCE, RevSalesTrxn.ConfigurationExecutionEnum.SYSTEM, config, null);
-            Map<String, Object> r = (Map<String, Object>) JSON.deserializeUntyped(JSON.serialize(response));
+            Map<String, Object> r;
+            for (Integer attempt = 0; attempt < 2; attempt++) {
+                Object response = RevSalesTrxn.PlaceSalesTransactionExecutor.execute(
+                    new RevSalesTrxn.GraphRequest('mbAddLocationPlans', records),
+                    RevSalesTrxn.PricingPreferenceEnum.FORCE, RevSalesTrxn.ConfigurationExecutionEnum.SYSTEM, config, null);
+                r = (Map<String, Object>) JSON.deserializeUntyped(JSON.serialize(response));
+                // a temporary error from the configuration rules service (503) is retried once
+                if (r == null || r.get('isSuccess') != false || !errorText(r.get('errorResponse')).contains('503')) break;
+            }
             if (r != null && r.get('isSuccess') == false) {
                 res.success = false;
                 res.message = 'Plans were not added: ' + errorText(r.get('errorResponse'));
@@ -138,6 +147,20 @@ public inherited sharing class MbAddLocationPlans {
             if (v != null && String.isNotBlank(String.valueOf(v))) return String.valueOf(v);
         }
         return 'Monthly';
+    }
+
+    /** The quote's start date (the Quote date field labelled Start Date), else today. */
+    @TestVisible
+    static Date quoteStartDate(Id quoteId) {
+        for (Schema.SObjectField f : Schema.SObjectType.Quote.fields.getMap().values()) {
+            Schema.DescribeFieldResult d = f.getDescribe();
+            if (d.getType() == Schema.DisplayType.DATE && d.getLabel() == 'Start Date') {
+                List<SObject> rows = Database.query('SELECT ' + d.getName() + ' FROM Quote WHERE Id = :quoteId');
+                Object v = rows.isEmpty() ? null : rows[0].get(d.getName());
+                if (v != null) return (Date) v;
+            }
+        }
+        return Date.today();
     }
 
     static String errorText(Object errors) {

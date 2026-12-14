@@ -13,5 +13,6 @@ private class MbAddLocationPlansTest {
         out = MbAddLocationPlans.addPlans(new List<MbAddLocationPlans.Request>{ r });
         System.assertEquals(false, out[0].success, 'missing quote is reported, not thrown');
         System.assertEquals('Monthly', MbAddLocationPlans.quoteBillingFrequency('0Q0000000000000AAA'));
+        System.assertEquals(Date.today(), MbAddLocationPlans.quoteStartDate('0Q0000000000000AAA'));
     }
 }
