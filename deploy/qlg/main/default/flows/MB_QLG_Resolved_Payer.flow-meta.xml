@@ -17,7 +17,7 @@
     <formulas>
         <name>fPayer</name>
         <dataType>String</dataType>
-        <expression>IF(NOT(ISBLANK({!$Record.Quote.Overrided_Resolved_Payer__c})), {!$Record.Quote.Overrided_Resolved_Payer__c}, BLANKVALUE({!$Record.Location_Account__r.Resolved_Payer_Id__c}, {!$Record.Location_Account__c}))</expression>
+        <expression>IF(NOT(ISBLANK({!Get_Quote.Overrided_Resolved_Payer__c})), {!Get_Quote.Overrided_Resolved_Payer__c}, BLANKVALUE({!Get_Location.Resolved_Payer_Id__c}, {!$Record.Location_Account__c}))</expression>
     </formulas>
     <interviewLabel>MB QLG Resolved Payer {!$Flow.CurrentDateTime}</interviewLabel>
     <label>MB QLG Resolved Payer</label>
@@ -30,10 +30,48 @@
         <value><stringValue>AUTO_LAYOUT_CANVAS</stringValue></value>
     </processMetadataValues>
     <processType>AutoLaunchedFlow</processType>
+    <recordLookups>
+        <name>Get_Location</name>
+        <label>Get location account</label>
+        <locationX>176</locationX>
+        <locationY>200</locationY>
+        <assignNullValuesIfNoRecordsFound>true</assignNullValuesIfNoRecordsFound>
+        <connector><targetReference>Get_Quote</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters>
+            <field>Id</field>
+            <operator>EqualTo</operator>
+            <value><elementReference>$Record.Location_Account__c</elementReference></value>
+        </filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly>
+        <object>Account</object>
+        <queriedFields>Id</queriedFields>
+        <queriedFields>Resolved_Payer_Id__c</queriedFields>
+        <storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+    <recordLookups>
+        <name>Get_Quote</name>
+        <label>Get quote</label>
+        <locationX>176</locationX>
+        <locationY>250</locationY>
+        <assignNullValuesIfNoRecordsFound>true</assignNullValuesIfNoRecordsFound>
+        <connector><targetReference>Set_Payer</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters>
+            <field>Id</field>
+            <operator>EqualTo</operator>
+            <value><elementReference>$Record.QuoteId</elementReference></value>
+        </filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly>
+        <object>Quote</object>
+        <queriedFields>Id</queriedFields>
+        <queriedFields>Overrided_Resolved_Payer__c</queriedFields>
+        <storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
     <start>
         <locationX>50</locationX>
         <locationY>0</locationY>
-        <connector><targetReference>Set_Payer</targetReference></connector>
+        <connector><targetReference>Get_Location</targetReference></connector>
         <filterFormula>AND(NOT(ISBLANK({!$Record.Location_Account__c})), OR(ISNEW(), ISCHANGED({!$Record.Location_Account__c}), ISBLANK({!$Record.Resolved_Payer__c})))</filterFormula>
         <object>QuoteLineGroup</object>
         <recordTriggerType>CreateAndUpdate</recordTriggerType>
