@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # CHANGES QA: deploy MB_Location_Order_Activate, then full Closed Won test (new opportunity) and wait for activation
 B=deploy/qlg/main/default
-echo "DEPLOY $(sf project deploy start --source-dir $B/flows/MB_Location_Order_Activate_Run.flow-meta.xml --source-dir $B/flows/MB_Location_Order_Activate.flow-meta.xml --source-dir $B/flows/MB_Location_Order_Activate_Retry.flow-meta.xml --target-org target --wait 30 --json 2>&1 | jq -c '{status: .result.status, err: [.result.details.componentFailures? | if type=="array" then .[] else . end | select(.!=null) | .problem]}')"
+echo "DEPLOY skipped (already deployed)"
 ./scripts/usage/won_by_group_test.sh
 QUOTE=$(sf data query --query "SELECT Id FROM Quote WHERE Name='Location Won Test' ORDER BY CreatedDate DESC LIMIT 1" --target-org target --json | jq -r '.result.records[0].Id')
 q() { sf data query --query "$1" --target-org target --json 2>/dev/null | jq -c '[.result.records[]? | del(.attributes) | walk(if type=="object" then del(.attributes) else . end)] // .message'; }
