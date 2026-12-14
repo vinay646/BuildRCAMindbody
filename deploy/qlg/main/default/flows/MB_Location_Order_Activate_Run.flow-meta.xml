@@ -2,6 +2,21 @@
 <Flow xmlns="http://soap.sforce.com/2006/04/metadata">
     <apiVersion>62.0</apiVersion>
     <actionCalls>
+        <name>Recalculate_Tax</name>
+        <label>Recalculate tax from the location's address</label>
+        <locationX>176</locationX>
+        <locationY>760</locationY>
+        <actionName>MbOrderTax</actionName>
+        <actionType>apex</actionType>
+        <connector><targetReference>Has_Contract</targetReference></connector>
+        <faultConnector><targetReference>Keep_Fault</targetReference></faultConnector>
+        <flowTransactionModel>CurrentTransaction</flowTransactionModel>
+        <inputParameters>
+            <name>orderIds</name>
+            <value><elementReference>Get_Order.Id</elementReference></value>
+        </inputParameters>
+    </actionCalls>
+    <actionCalls>
         <name>Create_Contract</name>
         <label>Create contract from the order</label>
         <locationX>176</locationX>
@@ -69,7 +84,7 @@
         <label>Any errors</label>
         <locationX>176</locationX>
         <locationY>700</locationY>
-        <defaultConnector><targetReference>Has_Contract</targetReference></defaultConnector>
+        <defaultConnector><targetReference>Recalculate_Tax</targetReference></defaultConnector>
         <defaultConnectorLabel>No</defaultConnectorLabel>
         <rules>
             <name>Has_Errors</name>
@@ -149,7 +164,7 @@
             <label>Yes</label>
         </rules>
     </decisions>
-    <description>Location orders: checks the order (same product checks as the standard activation: billing treatment, legal entity, hardware Ship-To, start date), creates its contract FROM THE ORDER (so the contract is under the location account; a contract from the quote would be under the quote account and cannot be moved once activated), sets the quote's term, activates the contract and then the order. On a problem it creates a "Location Order Activation - Action Required" task for the opportunity owner listing what to fix; completing that task runs this again (MB Location Order Activate Retry). Called by MB Location Order Activate.</description>
+    <description>Location orders: checks the order (same product checks as the standard activation: billing treatment, legal entity, hardware Ship-To, start date), recalculates its tax from the order's shipping address (the location's Ship-To; prices unchanged), creates its contract FROM THE ORDER (so the contract is under the location account; a contract from the quote would be under the quote account and cannot be moved once activated), sets the quote's term, activates the contract and then the order. On a problem it creates a "Location Order Activation - Action Required" task for the opportunity owner listing what to fix; completing that task runs this again (MB Location Order Activate Retry). Called by MB Location Order Activate.</description>
     <environments>Default</environments>
     <formulas>
         <name>fErrorText</name>
