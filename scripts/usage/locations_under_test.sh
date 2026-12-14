@@ -3,7 +3,7 @@
 B=deploy/qlg/main/default; API="/services/data/v$ORG_API"
 res() { jq -c '{status: .result.status, err: [.result.details.componentFailures? | if type=="array" then .[] else . end | select(.!=null) | "\(.fullName): \(.problem)"]}' 2>/dev/null; }
 echo "DEPLOY APEX $(sf project deploy start --source-dir $B/classes/MbLocationsUnder.cls --source-dir $B/classes/MbLocationsUnderTest.cls --target-org target --wait 30 --json 2>&1 | res)"
-echo "DEPLOY FLOW $(sf project deploy start --source-dir $B/flows/MB_Quote_Add_Locations.flow-meta.xml --target-org target --wait 30 --json 2>&1 | res)"
+echo "DEPLOY FLOW skipped"
 q() { sf data query --query "$1" --target-org target --json 2>/dev/null | jq -c '[.result.records[]? | del(.attributes) | walk(if type=="object" then del(.attributes) else . end)] // .message'; }
 echo "TEST TREE $(q "SELECT Name, Account_Level__c, Parent.Name FROM Account WHERE Root_Account__c='001i800000DPZcbAAH' OR Id='001i800000DPZcbAAH'")"
 NIKE=$(q "SELECT Id, Name FROM Account WHERE Name LIKE 'Nike Corporate%' AND Account_Level__c='Corporate' LIMIT 1"); echo "NIKE $NIKE"

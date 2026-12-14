@@ -48,16 +48,19 @@ public with sharing class MbLocationsUnder {
     /** Names of the accounts between the location and the quote's account, top first ("Region > Franchise"). */
     @TestVisible
     static String path(Account a, Id top) {
-        List<String> names = new List<String>();
+        List<String> up = new List<String>();
+        if (a.Id != null && a.Id == top) return '';
         Account p = a.Parent;
         Id pid = a.ParentId;
         Integer guard = 0;
         while (p != null && pid != null && pid != top && guard < 4) {
-            names.add(0, p.Name);
+            up.add(p.Name);
             pid = p.ParentId;
             p = p.Parent;
             guard++;
         }
+        List<String> names = new List<String>();
+        for (Integer i = up.size() - 1; i >= 0; i--) names.add(up[i]);
         String s = String.join(names, ' > ');
         return s.length() > 80 ? s.left(77) + '...' : s;
     }
