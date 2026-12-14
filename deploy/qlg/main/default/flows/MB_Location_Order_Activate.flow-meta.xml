@@ -46,17 +46,12 @@
                 <operator>IsNull</operator>
                 <rightValue><booleanValue>true</booleanValue></rightValue>
             </conditions>
-            <connector><targetReference>Create_Activation_Task</targetReference></connector>
+            <connector><targetReference>Run_Activation</targetReference></connector>
             <label>Yes</label>
         </rules>
     </decisions>
-    <description>Location orders (one order per location group): the standard order activation (Create Contract and Assets) runs when the order is created, before its order products exist, so it stops. 2 minutes after the order's location group is created, if the order is still Draft, set up for its location (MB Order Location Payer) and has products, this opens an "Order Activation Failed - Action Required" task on it and completes it at once, which runs Order Activation Retry After Task Completion: the same product checks, contract creation and activation. If a check fails, that flow reopens the task with the errors for the rep. Orders that already have an open activation task are skipped.</description>
+    <description>Location orders (one order per location group): the standard activation runs when the order is created, before its products exist, and the standard contract (from the quote) cannot move to the location account. 2 minutes after the order's location group is created, if the order is still Draft, set up for its location (MB Order Location Payer), has products and no open "Location Order Activation - Action Required" task, this runs MB Location Order Activate Run (contract from the order, then activation).</description>
     <environments>Default</environments>
-    <formulas>
-        <name>fOwnerId</name>
-        <dataType>String</dataType>
-        <expression>BLANKVALUE({!$Record.Order.Opportunity.OwnerId}, {!Get_Order.OwnerId})</expression>
-    </formulas>
     <interviewLabel>MB Location Order Activate {!$Flow.CurrentDateTime}</interviewLabel>
     <label>MB Location Order Activate</label>
     <processMetadataValues>
@@ -68,44 +63,6 @@
         <value><stringValue>AUTO_LAYOUT_CANVAS</stringValue></value>
     </processMetadataValues>
     <processType>AutoLaunchedFlow</processType>
-    <recordCreates>
-        <name>Create_Activation_Task</name>
-        <label>Open activation task</label>
-        <locationX>176</locationX>
-        <locationY>600</locationY>
-        <connector><targetReference>Complete_Activation_Task</targetReference></connector>
-        <faultConnector><targetReference>Fault</targetReference></faultConnector>
-        <inputAssignments>
-            <field>ActivityDate</field>
-            <value><elementReference>$Flow.CurrentDate</elementReference></value>
-        </inputAssignments>
-        <inputAssignments>
-            <field>Description</field>
-            <value><stringValue>Location order: activation started automatically once its order products were in (MB Location Order Activate). If this task is reopened, it lists what to fix.</stringValue></value>
-        </inputAssignments>
-        <inputAssignments>
-            <field>OwnerId</field>
-            <value><elementReference>fOwnerId</elementReference></value>
-        </inputAssignments>
-        <inputAssignments>
-            <field>Priority</field>
-            <value><stringValue>Normal</stringValue></value>
-        </inputAssignments>
-        <inputAssignments>
-            <field>Status</field>
-            <value><stringValue>Not Started</stringValue></value>
-        </inputAssignments>
-        <inputAssignments>
-            <field>Subject</field>
-            <value><stringValue>Order Activation Failed - Action Required</stringValue></value>
-        </inputAssignments>
-        <inputAssignments>
-            <field>WhatId</field>
-            <value><elementReference>Get_Order.Id</elementReference></value>
-        </inputAssignments>
-        <object>Task</object>
-        <storeOutputAutomatically>true</storeOutputAutomatically>
-    </recordCreates>
     <recordLookups>
         <name>Get_Open_Task</name>
         <label>Get open activation task</label>
@@ -123,7 +80,7 @@
         <filters>
             <field>Subject</field>
             <operator>EqualTo</operator>
-            <value><stringValue>Order Activation Failed - Action Required</stringValue></value>
+            <value><stringValue>Location Order Activation - Action Required</stringValue></value>
         </filters>
         <filters>
             <field>Status</field>
@@ -177,24 +134,6 @@
         <queriedFields>Id</queriedFields>
         <storeOutputAutomatically>true</storeOutputAutomatically>
     </recordLookups>
-    <recordUpdates>
-        <name>Complete_Activation_Task</name>
-        <label>Complete it (runs the activation retry)</label>
-        <locationX>176</locationX>
-        <locationY>700</locationY>
-        <faultConnector><targetReference>Fault</targetReference></faultConnector>
-        <filterLogic>and</filterLogic>
-        <filters>
-            <field>Id</field>
-            <operator>EqualTo</operator>
-            <value><elementReference>Create_Activation_Task</elementReference></value>
-        </filters>
-        <inputAssignments>
-            <field>Status</field>
-            <value><stringValue>Completed</stringValue></value>
-        </inputAssignments>
-        <object>Task</object>
-    </recordUpdates>
     <start>
         <locationX>50</locationX>
         <locationY>0</locationY>
@@ -218,6 +157,17 @@
         <triggerType>RecordAfterSave</triggerType>
     </start>
     <status>Active</status>
+    <subflows>
+        <name>Run_Activation</name>
+        <label>Activate the location order</label>
+        <locationX>176</locationX>
+        <locationY>600</locationY>
+        <flowName>MB_Location_Order_Activate_Run</flowName>
+        <inputAssignments>
+            <name>orderId</name>
+            <value><elementReference>Get_Order.Id</elementReference></value>
+        </inputAssignments>
+    </subflows>
     <variables>
         <name>errorText</name>
         <dataType>String</dataType>
