@@ -1,0 +1,64 @@
+/**
+ * Add Locations: the Location accounts under the quote's account, down the hierarchy (Corporate > Region > Franchise >
+ * Location, up to 4 levels below). A Corporate quote lists every location in the group, a Region quote the locations of
+ * its franchises, a Franchise quote its own locations, a Location quote only itself.
+ * Each returned account's Site (in memory only, never saved) holds where it sits, e.g. "West Region > Franchise A",
+ * for the picker's "Under" column.
+ */
+public with sharing class MbLocationsUnder {
+    public class Request {
+        @InvocableVariable(label='Account Id' required=true)
+        public String accountId;
+    }
+
+    public class Result {
+        @InvocableVariable(label='Locations')
+        public List<Account> locations = new List<Account>();
+    }
+
+    @InvocableMethod(label='Locations under an account' category='Quote'
+        description='Location accounts under the given account in the hierarchy, with their path in Site.')
+    public static List<Result> find(List<Request> requests) {
+        List<Result> out = new List<Result>();
+        for (Request r : requests) {
+            Result res = new Result();
+            if (String.isNotBlank(r.accountId)) res.locations = under(Id.valueOf(r.accountId));
+            out.add(res);
+        }
+        return out;
+    }
+
+    public static List<Account> under(Id accountId) {
+        List<Account> rows = [
+            SELECT Id, Name, BillingCity, Site, ParentId, Parent.Name, Parent.ParentId, Parent.Parent.Name,
+                   Parent.Parent.ParentId, Parent.Parent.Parent.Name, Parent.Parent.Parent.ParentId
+            FROM Account
+            WHERE Account_Level__c = 'Location'
+              AND (Id = :accountId OR ParentId = :accountId OR Parent.ParentId = :accountId
+                   OR Parent.Parent.ParentId = :accountId OR Parent.Parent.Parent.ParentId = :accountId)
+            ORDER BY Name
+            LIMIT 2000
+        ];
+        for (Account a : rows) {
+            a.Site = path(a, accountId);
+        }
+        return rows;
+    }
+
+    /** Names of the accounts between the location and the quote's account, top first ("Region > Franchise"). */
+    @TestVisible
+    static String path(Account a, Id top) {
+        List<String> names = new List<String>();
+        Account p = a.Parent;
+        Id pid = a.ParentId;
+        Integer guard = 0;
+        while (p != null && pid != null && pid != top && guard < 4) {
+            names.add(0, p.Name);
+            pid = p.ParentId;
+            p = p.Parent;
+            guard++;
+        }
+        String s = String.join(names, ' > ');
+        return s.length() > 80 ? s.left(77) + '...' : s;
+    }
+}

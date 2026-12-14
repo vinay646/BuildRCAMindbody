@@ -2,6 +2,21 @@
 <Flow xmlns="http://soap.sforce.com/2006/04/metadata">
     <apiVersion>62.0</apiVersion>
     <actionCalls>
+        <name>Get_Locations</name>
+        <label>Get locations under the quote's account</label>
+        <locationX>314</locationX>
+        <locationY>458</locationY>
+        <actionName>MbLocationsUnder</actionName>
+        <actionType>apex</actionType>
+        <connector><targetReference>Pick_Locations</targetReference></connector>
+        <flowTransactionModel>CurrentTransaction</flowTransactionModel>
+        <inputParameters>
+            <name>accountId</name>
+            <value><elementReference>Get_Quote.AccountId</elementReference></value>
+        </inputParameters>
+        <storeOutputAutomatically>true</storeOutputAutomatically>
+    </actionCalls>
+    <actionCalls>
         <name>Add_Plans</name>
         <label>Add the chosen plans</label>
         <locationX>314</locationX>
@@ -221,38 +236,6 @@
         <storeOutputAutomatically>true</storeOutputAutomatically>
     </recordLookups>
     <recordLookups>
-        <name>Get_Locations</name>
-        <label>Get locations in the hierarchy</label>
-        <locationX>314</locationX>
-        <locationY>458</locationY>
-        <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
-        <connector><targetReference>Pick_Locations</targetReference></connector>
-        <filterLogic>1 AND (2 OR 3)</filterLogic>
-        <filters>
-            <field>Account_Level__c</field>
-            <operator>EqualTo</operator>
-            <value><stringValue>Location</stringValue></value>
-        </filters>
-        <filters>
-            <field>Root_Account__c</field>
-            <operator>EqualTo</operator>
-            <value><elementReference>fRootId</elementReference></value>
-        </filters>
-        <filters>
-            <field>Id</field>
-            <operator>EqualTo</operator>
-            <value><elementReference>Get_Account.Id</elementReference></value>
-        </filters>
-        <getFirstRecordOnly>false</getFirstRecordOnly>
-        <object>Account</object>
-        <queriedFields>Id</queriedFields>
-        <queriedFields>Name</queriedFields>
-        <queriedFields>BillingCity</queriedFields>
-        <sortField>Name</sortField>
-        <sortOrder>Asc</sortOrder>
-        <storeOutputAutomatically>true</storeOutputAutomatically>
-    </recordLookups>
-    <recordLookups>
         <name>Get_Same_Group</name>
         <label>Get group for this location</label>
         <locationX>534</locationX>
@@ -330,7 +313,7 @@
             <fieldType>ComponentInstance</fieldType>
             <inputParameters>
                 <name>label</name>
-                <value><stringValue>Locations in this customer&apos;s hierarchy</stringValue></value>
+                <value><stringValue>Locations under this quote&apos;s account</stringValue></value>
             </inputParameters>
             <inputParameters>
                 <name>selectionMode</name>
@@ -342,11 +325,11 @@
             </inputParameters>
             <inputParameters>
                 <name>tableData</name>
-                <value><elementReference>Get_Locations</elementReference></value>
+                <value><elementReference>Get_Locations.locations</elementReference></value>
             </inputParameters>
             <inputParameters>
                 <name>columns</name>
-                <value><stringValue>[{&quot;apiName&quot;:&quot;Name&quot;,&quot;guid&quot;:&quot;column-1&quot;,&quot;editable&quot;:false,&quot;hasCustomHeaderLabel&quot;:true,&quot;customHeaderLabel&quot;:&quot;Location&quot;,&quot;wrapText&quot;:true,&quot;order&quot;:0,&quot;label&quot;:&quot;Account Name&quot;,&quot;type&quot;:&quot;text&quot;},{&quot;apiName&quot;:&quot;BillingCity&quot;,&quot;guid&quot;:&quot;column-2&quot;,&quot;editable&quot;:false,&quot;hasCustomHeaderLabel&quot;:true,&quot;customHeaderLabel&quot;:&quot;City&quot;,&quot;wrapText&quot;:true,&quot;order&quot;:1,&quot;label&quot;:&quot;Billing City&quot;,&quot;type&quot;:&quot;text&quot;}]</stringValue></value>
+                <value><stringValue>[{&quot;apiName&quot;:&quot;Name&quot;,&quot;guid&quot;:&quot;column-1&quot;,&quot;editable&quot;:false,&quot;hasCustomHeaderLabel&quot;:true,&quot;customHeaderLabel&quot;:&quot;Location&quot;,&quot;wrapText&quot;:true,&quot;order&quot;:0,&quot;label&quot;:&quot;Account Name&quot;,&quot;type&quot;:&quot;text&quot;},{&quot;apiName&quot;:&quot;Site&quot;,&quot;guid&quot;:&quot;column-3&quot;,&quot;editable&quot;:false,&quot;hasCustomHeaderLabel&quot;:true,&quot;customHeaderLabel&quot;:&quot;Under&quot;,&quot;wrapText&quot;:true,&quot;order&quot;:1,&quot;label&quot;:&quot;Account Site&quot;,&quot;type&quot;:&quot;text&quot;},{&quot;apiName&quot;:&quot;BillingCity&quot;,&quot;guid&quot;:&quot;column-2&quot;,&quot;editable&quot;:false,&quot;hasCustomHeaderLabel&quot;:true,&quot;customHeaderLabel&quot;:&quot;City&quot;,&quot;wrapText&quot;:true,&quot;order&quot;:2,&quot;label&quot;:&quot;Billing City&quot;,&quot;type&quot;:&quot;text&quot;}]</stringValue></value>
             </inputParameters>
             <inputParameters>
                 <name>shouldDisplayLabel</name>
