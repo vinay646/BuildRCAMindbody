@@ -8,7 +8,7 @@
         <locationY>458</locationY>
         <actionName>MbLocationsUnder</actionName>
         <actionType>apex</actionType>
-        <connector><targetReference>Pick_Locations</targetReference></connector>
+        <connector><targetReference>Count_Locations</targetReference></connector>
         <flowTransactionModel>CurrentTransaction</flowTransactionModel>
         <inputParameters>
             <name>accountId</name>
@@ -89,6 +89,18 @@
         <connector><targetReference>Loop_Locations</targetReference></connector>
     </assignments>
     <assignments>
+        <name>Count_Locations</name>
+        <label>Count franchises and locations</label>
+        <locationX>314</locationX>
+        <locationY>500</locationY>
+        <assignmentItems>
+            <assignToReference>locationCount</assignToReference>
+            <operator>AssignCount</operator>
+            <value><elementReference>Get_Locations.locations</elementReference></value>
+        </assignmentItems>
+        <connector><targetReference>Any_Locations</targetReference></connector>
+    </assignments>
+    <assignments>
         <name>Start_Sort_Order</name>
         <label>Start sort order</label>
         <locationX>314</locationX>
@@ -105,6 +117,25 @@
         </assignmentItems>
         <connector><targetReference>Get_Locations</targetReference></connector>
     </assignments>
+    <decisions>
+        <name>Any_Locations</name>
+        <label>Any franchises or locations</label>
+        <locationX>314</locationX>
+        <locationY>530</locationY>
+        <defaultConnector><targetReference>No_Locations</targetReference></defaultConnector>
+        <defaultConnectorLabel>None</defaultConnectorLabel>
+        <rules>
+            <name>Some_Locations</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>locationCount</leftValueReference>
+                <operator>GreaterThan</operator>
+                <rightValue><numberValue>0.0</numberValue></rightValue>
+            </conditions>
+            <connector><targetReference>Pick_Locations</targetReference></connector>
+            <label>Some</label>
+        </rules>
+    </decisions>
     <decisions>
         <name>Already_Added</name>
         <label>Location already on the quote</label>
@@ -290,6 +321,22 @@
     </recordLookups>
     <runInMode>SystemModeWithoutSharing</runInMode>
     <screens>
+        <name>No_Locations</name>
+        <label>No franchises or locations</label>
+        <locationX>600</locationX>
+        <locationY>560</locationY>
+        <allowBack>false</allowBack>
+        <allowFinish>true</allowFinish>
+        <allowPause>false</allowPause>
+        <fields>
+            <name>No_Locations_Text</name>
+            <fieldText>&lt;p&gt;No franchises or locations directly under this account – create the quote on the region or franchise instead.&lt;/p&gt;</fieldText>
+            <fieldType>DisplayText</fieldType>
+        </fields>
+        <showFooter>true</showFooter>
+        <showHeader>true</showHeader>
+    </screens>
+    <screens>
         <name>Pick_Locations</name>
         <label>Pick locations</label>
         <locationX>314</locationX>
@@ -418,6 +465,15 @@
     <status>Active</status>
     <variables>
         <name>addedCount</name>
+        <dataType>Number</dataType>
+        <isCollection>false</isCollection>
+        <isInput>false</isInput>
+        <isOutput>false</isOutput>
+        <scale>0</scale>
+        <value><numberValue>0.0</numberValue></value>
+    </variables>
+    <variables>
+        <name>locationCount</name>
         <dataType>Number</dataType>
         <isCollection>false</isCollection>
         <isInput>false</isInput>
