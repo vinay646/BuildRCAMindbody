@@ -8,9 +8,10 @@ const btns = async () => [...new Set((await page.getByRole('button').evaluateAll
 const menu = async () => [...new Set((await page.getByRole('menuitem').evaluateAll(els => els.filter(e => e.offsetParent).map(e => (e.innerText || e.getAttribute('aria-label') || '').replace(/\s+/g,' ').trim()))).filter(Boolean))];
 await page.goto(front, { waitUntil: 'domcontentloaded', timeout: 90000 }); await page.waitForTimeout(12000);
 await page.goto(`${base}/lightning/r/Quote/${cfg.quote}/view`, { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(20000);
+try { await page.getByRole('tab', { name: 'Quote Lines' }).first().click({ timeout: 8000 }); await page.waitForTimeout(20000); console.log('TAB OK'); } catch (e) { console.log('TAB_ERR', String(e).slice(0, 200)); }
 await page.screenshot({ path: 'shots/g1_quote.png', fullPage: true });
 console.log('Q_BUTTONS', JSON.stringify(await btns()));
-console.log('Q_TEXT', (await page.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 3000));
+console.log('Q_TEXT', (await page.locator('body').innerText()).replace(/\n+/g, ' | ').slice(1800, 6000));
 // try opening each group's action menu (buttons whose label mentions the group name or 'action')
 for (const g of cfg.groups) {
   try {
