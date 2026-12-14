@@ -30,6 +30,18 @@
         <connector><targetReference>Loop_Products</targetReference></connector>
     </assignments>
     <assignments>
+        <name>Count_Products</name>
+        <label>Count order products</label>
+        <locationX>176</locationX>
+        <locationY>350</locationY>
+        <assignmentItems>
+            <assignToReference>productCount</assignToReference>
+            <operator>AssignCount</operator>
+            <value><elementReference>Get_Products</elementReference></value>
+        </assignmentItems>
+        <connector><targetReference>Loop_Products</targetReference></connector>
+    </assignments>
+    <assignments>
         <name>Keep_Fault</name>
         <label>Keep the error</label>
         <locationX>600</locationX>
@@ -73,9 +85,9 @@
                 <rightValue><booleanValue>true</booleanValue></rightValue>
             </conditions>
             <conditions>
-                <leftValueReference>Get_Products</leftValueReference>
-                <operator>IsNull</operator>
-                <rightValue><booleanValue>true</booleanValue></rightValue>
+                <leftValueReference>productCount</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue><numberValue>0.0</numberValue></rightValue>
             </conditions>
             <connector><targetReference>Create_Error_Task</targetReference></connector>
             <label>Yes</label>
@@ -142,7 +154,7 @@
     <formulas>
         <name>fErrorText</name>
         <dataType>String</dataType>
-        <expression>{!errors} &amp; IF(ISNULL({!Get_Order.EffectiveDate}), &quot;Order Start Date is missing. &quot;, &quot;&quot;) &amp; IF(ISNULL({!Get_Products}), &quot;The order has no products yet. &quot;, &quot;&quot;)</expression>
+        <expression>{!errors} &amp; IF(ISNULL({!Get_Order.EffectiveDate}), &quot;Order Start Date is missing. &quot;, &quot;&quot;) &amp; IF({!productCount} = 0, &quot;The order has no products yet. &quot;, &quot;&quot;)</expression>
     </formulas>
     <formulas>
         <name>fLineError</name>
@@ -269,7 +281,7 @@
         <locationX>176</locationX>
         <locationY>300</locationY>
         <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
-        <connector><targetReference>Loop_Products</targetReference></connector>
+        <connector><targetReference>Count_Products</targetReference></connector>
         <filterLogic>and</filterLogic>
         <filters>
             <field>OrderId</field>
@@ -402,6 +414,15 @@
         <isCollection>false</isCollection>
         <isInput>true</isInput>
         <isOutput>false</isOutput>
+    </variables>
+    <variables>
+        <name>productCount</name>
+        <dataType>Number</dataType>
+        <isCollection>false</isCollection>
+        <isInput>false</isInput>
+        <isOutput>false</isOutput>
+        <scale>0</scale>
+        <value><numberValue>0.0</numberValue></value>
     </variables>
     <variables>
         <name>result</name>
