@@ -105,7 +105,7 @@ public inherited sharing class MbAddLocationPlans {
             line.fieldValues = new Map<String, Object>{
                 'QuoteId' => q.Id, 'QuoteLineGroupId' => g.Id, 'Product2Id' => e.Product2Id, 'PricebookEntryId' => e.Id,
                 'Quantity' => 1, 'PeriodBoundary' => 'Anniversary', 'BillingFrequency' => frequency,
-                'StartDate' => startDate, 'EndDate' => endDate, 'SubscriptionTerm' => term, 'SubscriptionTermUnit' => 'Months'
+                'StartDate' => iso(startDate), 'EndDate' => iso(endDate), 'SubscriptionTerm' => term, 'SubscriptionTermUnit' => 'Months'
             };
             records.add(new RevSalesTrxn.RecordWithReferenceRequest('refLine' + (n++), line));
             added.add(PLAN_NAMES.get(code) + ' at ' + g.Name);
@@ -161,6 +161,10 @@ public inherited sharing class MbAddLocationPlans {
             }
         }
         return Date.today();
+    }
+
+    static String iso(Date d) {
+        return Datetime.newInstanceGmt(d, Time.newInstance(0, 0, 0, 0)).formatGmt('yyyy-MM-dd');
     }
 
     static String errorText(Object errors) {
