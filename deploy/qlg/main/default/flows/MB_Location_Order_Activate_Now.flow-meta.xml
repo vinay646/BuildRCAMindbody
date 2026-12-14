@@ -1,6 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Flow xmlns="http://soap.sforce.com/2006/04/metadata">
     <apiVersion>62.0</apiVersion>
+    <actionCalls>
+        <name>Recalculate_Tax</name>
+        <label>Recalculate tax from the location's address</label>
+        <locationX>400</locationX>
+        <locationY>700</locationY>
+        <actionName>MbOrderTax</actionName>
+        <actionType>apex</actionType>
+        <faultConnector><targetReference>Run_Activation</targetReference></faultConnector>
+        <flowTransactionModel>CurrentTransaction</flowTransactionModel>
+        <inputParameters>
+            <name>orderIds</name>
+            <value><elementReference>Get_Order.Id</elementReference></value>
+        </inputParameters>
+    </actionCalls>
+    <decisions>
+        <name>Tax_Done</name>
+        <label>Tax already recalculated for the location</label>
+        <locationX>176</locationX>
+        <locationY>560</locationY>
+        <defaultConnector><targetReference>Mark_Tax_Recalculated</targetReference></defaultConnector>
+        <defaultConnectorLabel>No: recalculate tax first</defaultConnectorLabel>
+        <rules>
+            <name>Done</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>Get_Order.MB_Location_Tax_Recalculated__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue><booleanValue>true</booleanValue></rightValue>
+            </conditions>
+            <connector><targetReference>Run_Activation</targetReference></connector>
+            <label>Yes: activate</label>
+        </rules>
+    </decisions>
     <decisions>
         <name>Ready</name>
         <label>Location order ready</label>
@@ -30,11 +63,11 @@
                 <operator>IsNull</operator>
                 <rightValue><booleanValue>false</booleanValue></rightValue>
             </conditions>
-            <connector><targetReference>Run_Activation</targetReference></connector>
+            <connector><targetReference>Tax_Done</targetReference></connector>
             <label>Ready</label>
         </rules>
     </decisions>
-    <description>Location orders (one order per location group): activates the order as soon as it is ready - its order products are in and priced, and it is set up for its location (MB Order Location Payer: Account = the location, Billing Account = the payer). Starts once, when a Draft order from a quote becomes ready: Billing Account set (location setup) and pricing completed, then runs MB Location Order Activate Run (contract from the order, contract activated, order activated). Orders holding several locations are left alone. Replaces the 2-minute wait of MB Location Order Activate.</description>
+    <description>Location orders (one order per location group), in two steps. When the order first becomes ready (products in and priced, set up for its location: Billing Account = payer), its tax is recalculated from its own shipping address, the location's Ship-To (MbOrderTax; prices unchanged), and Location Tax Recalculated is ticked. When that tax calculation completes, the order is ready again and MB Location Order Activate Run creates the contract from the order and activates both. If the tax recalculation fails, activation goes ahead with the quote's tax. Orders holding several locations are left alone.</description>
     <environments>Default</environments>
     <interviewLabel>MB Location Order Activate Now {!$Flow.CurrentDateTime}</interviewLabel>
     <label>MB Location Order Activate Now</label>
@@ -87,6 +120,7 @@
         <object>Order</object>
         <queriedFields>Id</queriedFields>
         <queriedFields>Status</queriedFields>
+        <queriedFields>MB_Location_Tax_Recalculated__c</queriedFields>
         <storeOutputAutomatically>true</storeOutputAutomatically>
     </recordLookups>
     <recordLookups>
@@ -130,6 +164,25 @@
         <queriedFields>Id</queriedFields>
         <storeOutputAutomatically>true</storeOutputAutomatically>
     </recordLookups>
+    <recordUpdates>
+        <name>Mark_Tax_Recalculated</name>
+        <label>Mark: location tax recalculated</label>
+        <locationX>400</locationX>
+        <locationY>620</locationY>
+        <connector><targetReference>Recalculate_Tax</targetReference></connector>
+        <faultConnector><targetReference>Run_Activation</targetReference></faultConnector>
+        <filterLogic>and</filterLogic>
+        <filters>
+            <field>Id</field>
+            <operator>EqualTo</operator>
+            <value><elementReference>Get_Order.Id</elementReference></value>
+        </filters>
+        <inputAssignments>
+            <field>MB_Location_Tax_Recalculated__c</field>
+            <value><booleanValue>true</booleanValue></value>
+        </inputAssignments>
+        <object>Order</object>
+    </recordUpdates>
     <start>
         <locationX>50</locationX>
         <locationY>0</locationY>

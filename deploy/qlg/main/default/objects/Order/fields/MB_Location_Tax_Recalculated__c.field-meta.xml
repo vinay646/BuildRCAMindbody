@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MB_Location_Tax_Recalculated__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Location orders: ticked when the order's tax was recalculated from the location's Ship-To address (MB Location Order Activate Now); activation runs after that tax calculation completes.</description>
+    <label>Location Tax Recalculated</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>
