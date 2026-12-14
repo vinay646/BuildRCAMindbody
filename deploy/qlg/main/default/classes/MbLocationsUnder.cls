@@ -1,10 +1,8 @@
 /**
- * Add Locations: the franchises and locations under the quote's account, down the hierarchy (Corporate > Region >
- * Franchise > Location, up to 4 levels below); regions are never listed. A Corporate quote lists its franchises and
- * locations, a Region quote the franchises and locations under it, a Franchise quote its locations, a Location quote
- * only itself. Franchises come first.
- * Each returned account's Site (in memory only, never saved) holds where it sits, e.g. "West Region > Franchise A",
- * for the picker's "Under" column.
+ * Add Locations: the quote account's DIRECT child accounts that are franchises or locations (regions are never listed,
+ * and nothing below a child is listed). Corporate quote: the franchises and locations directly under it; Region quote:
+ * the franchises and locations directly under it; Franchise quote: its locations; Location quote: only itself.
+ * Franchises come first.
  */
 public with sharing class MbLocationsUnder {
     /** Levels a rep can quote as a location group: franchises and locations (regions are never listed). */
@@ -38,8 +36,7 @@ public with sharing class MbLocationsUnder {
                    Parent.Parent.ParentId, Parent.Parent.Parent.Name, Parent.Parent.Parent.ParentId
             FROM Account
             WHERE Account_Level__c IN :PICKABLE
-              AND ((Id = :accountId AND Account_Level__c = 'Location') OR ParentId = :accountId OR Parent.ParentId = :accountId
-                   OR Parent.Parent.ParentId = :accountId OR Parent.Parent.Parent.ParentId = :accountId)
+              AND ((Id = :accountId AND Account_Level__c = 'Location') OR ParentId = :accountId)
             ORDER BY Account_Level__c, Name
             LIMIT 2000
         ];
