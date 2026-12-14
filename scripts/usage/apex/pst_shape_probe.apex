@@ -2,6 +2,6 @@
 RevSalesTrxn.ConfigurationOptionsInput c = new RevSalesTrxn.ConfigurationOptionsInput();
 System.debug(LoggingLevel.ERROR, 'CONFIG ' + JSON.serialize(c));
 RevSalesTrxn.RecordResource r = new RevSalesTrxn.RecordResource(QuoteLineItem.getSObjectType(), 'POST');
-System.debug(LoggingLevel.ERROR, 'REC ' + JSON.serialize(r));
-RevSalesTrxn.RecordResource p = new RevSalesTrxn.RecordResource(Quote.getSObjectType(), 'PATCH', '0Q0i8000000BczdCAC');
-System.debug(LoggingLevel.ERROR, 'RECP ' + JSON.serialize(p));
+System.debug(LoggingLevel.ERROR, 'REC ' + String.valueOf(r));
+r.fieldValues = new Map<String, Object>{ 'Quantity' => 1 };
+System.debug(LoggingLevel.ERROR, 'REC2 ' + String.valueOf(r));
