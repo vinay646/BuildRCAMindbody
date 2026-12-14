@@ -3,7 +3,7 @@
 # groups get payer -> orders by group -> each order gets location account + billing account -> activate -> billing/asset check
 B=deploy/qlg/main/default
 res() { jq -c '{status: .result.status, err: [.result.details.componentFailures? | if type=="array" then .[] else . end | select(.!=null) | "\(.fullName): \(.problem)"]}' 2>/dev/null; }
-echo "DEPLOY FIELD+PERMSET $(sf project deploy start --metadata "CustomField:QuoteLineGroup.Resolved_Payer__c" --metadata "PermissionSet:MB_Location_Groups" --source-dir $B/objects/QuoteLineGroup/fields/Resolved_Payer__c.field-meta.xml --source-dir $B/permissionsets --target-org target --wait 30 --json 2>&1 | res)"
+echo "DEPLOY FIELD+PERMSET $(sf project deploy start --source-dir $B/objects/QuoteLineGroup --source-dir $B/permissionsets --target-org target --wait 30 --json 2>&1 | res)"
 echo "DEPLOY FLOWS $(sf project deploy start --source-dir $B/flows/MB_QLG_Resolved_Payer.flow-meta.xml --source-dir $B/flows/MB_Order_Location_Payer.flow-meta.xml --target-org target --wait 30 --json 2>&1 | res)"
 echo "ORDER BILLING_ACCOUNT TYPE $(sf sobject describe --sobject Order --target-org target --json | jq -c '[.result.fields[] | select(.name=="Billing_Account__c") | {t:.type, r:.referenceTo}]')"
 API="/services/data/v$ORG_API"
