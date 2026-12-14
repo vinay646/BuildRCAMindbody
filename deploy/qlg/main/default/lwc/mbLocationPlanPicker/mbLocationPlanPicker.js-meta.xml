@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>MB Location Plan Picker</masterLabel>
+    <description>Add Locations: pick a plan per location (or the same plan for all).</description>
+    <targets>
+        <target>lightning__FlowScreen</target>
+    </targets>
+    <targetConfigs>
+        <targetConfig targets="lightning__FlowScreen">
+            <property name="locations" type="@salesforce/schema/Account[]" label="Locations" role="inputOnly"/>
+            <property name="locationPlans" type="String[]" label="Location plans (accountId:productCode)"/>
+        </targetConfig>
+    </targetConfigs>
+</LightningComponentBundle>

@@ -1,6 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Flow xmlns="http://soap.sforce.com/2006/04/metadata">
     <apiVersion>62.0</apiVersion>
+    <actionCalls>
+        <name>Add_Plans</name>
+        <label>Add the chosen plans</label>
+        <locationX>314</locationX>
+        <locationY>1650</locationY>
+        <actionName>MbAddLocationPlans</actionName>
+        <actionType>apex</actionType>
+        <connector><targetReference>Done_Screen</targetReference></connector>
+        <faultConnector><targetReference>Plans_Error</targetReference></faultConnector>
+        <flowTransactionModel>CurrentTransaction</flowTransactionModel>
+        <inputParameters>
+            <name>quoteId</name>
+            <value><elementReference>recordId</elementReference></value>
+        </inputParameters>
+        <inputParameters>
+            <name>locationPlans</name>
+            <value><elementReference>Plan_Picker.locationPlans</elementReference></value>
+        </inputParameters>
+        <storeOutputAutomatically>true</storeOutputAutomatically>
+    </actionCalls>
     <assignments>
         <name>Add_Group</name>
         <label>Add group</label>
@@ -95,7 +115,7 @@
         <locationX>314</locationX>
         <locationY>1430</locationY>
         <defaultConnectorLabel>None</defaultConnectorLabel>
-        <defaultConnector><targetReference>Done_Screen</targetReference></defaultConnector>
+        <defaultConnector><targetReference>Add_Plans</targetReference></defaultConnector>
         <rules>
             <name>Some</name>
             <conditionLogic>and</conditionLogic>
@@ -108,7 +128,7 @@
             <label>Some</label>
         </rules>
     </decisions>
-    <description>Add Locations action on the Quote: the rep picks location accounts in the customer's hierarchy and one quote line group is created per location, with its Ship-To address and go-live date (CFG-04, CFG-05). Locations already on the quote are skipped.</description>
+    <description>Add Locations action on the Quote: the rep picks location accounts in the customer's hierarchy and one quote line group is created per location, with its Ship-To address and go-live date (CFG-04, CFG-05), then the plan picked per location is added into its group (MbAddLocationPlans). Locations already on the quote get no new group.</description>
     <environments>Default</environments>
     <formulas>
         <name>fRootId</name>
@@ -141,7 +161,7 @@
         <label>Create location groups</label>
         <locationX>182</locationX>
         <locationY>1538</locationY>
-        <connector><targetReference>Done_Screen</targetReference></connector>
+        <connector><targetReference>Add_Plans</targetReference></connector>
         <inputReference>newGroups</inputReference>
     </recordCreates>
     <recordLookups>
@@ -294,10 +314,10 @@
         <allowBack>false</allowBack>
         <allowFinish>true</allowFinish>
         <allowPause>false</allowPause>
-        <connector><targetReference>Loop_Locations</targetReference></connector>
+        <connector><targetReference>Choose_Plans</targetReference></connector>
         <fields>
             <name>Intro</name>
-            <fieldText>&lt;p&gt;Pick the locations to quote. One group is created per location, with its Ship-To address. Then use &lt;b&gt;Browse Catalogs&lt;/b&gt; to add each location&apos;s plan and add-ons into its group.&lt;/p&gt;</fieldText>
+            <fieldText>&lt;p&gt;Pick the locations to quote. One group is created per location, with its Ship-To address. On the next screen, pick each location&apos;s plan.&lt;/p&gt;</fieldText>
             <fieldType>DisplayText</fieldType>
         </fields>
         <fields>
@@ -347,6 +367,51 @@
         <showHeader>true</showHeader>
     </screens>
     <screens>
+        <name>Choose_Plans</name>
+        <label>Choose plans</label>
+        <locationX>314</locationX>
+        <locationY>620</locationY>
+        <allowBack>true</allowBack>
+        <allowFinish>true</allowFinish>
+        <allowPause>false</allowPause>
+        <connector><targetReference>Loop_Locations</targetReference></connector>
+        <fields>
+            <name>Plans_Intro</name>
+            <fieldText>&lt;p&gt;Pick a plan for each location, or one plan for all. Each plan is added into its location&apos;s group with its included features and priced.&lt;/p&gt;</fieldText>
+            <fieldType>DisplayText</fieldType>
+        </fields>
+        <fields>
+            <name>Plan_Picker</name>
+            <extensionName>c:mbLocationPlanPicker</extensionName>
+            <fieldType>ComponentInstance</fieldType>
+            <inputParameters>
+                <name>locations</name>
+                <value><elementReference>Locations_Table.selectedRows</elementReference></value>
+            </inputParameters>
+            <inputsOnNextNavToAssocScrn>UseStoredValues</inputsOnNextNavToAssocScrn>
+            <isRequired>true</isRequired>
+            <storeOutputAutomatically>true</storeOutputAutomatically>
+        </fields>
+        <showFooter>true</showFooter>
+        <showHeader>true</showHeader>
+    </screens>
+    <screens>
+        <name>Plans_Error</name>
+        <label>Plans not added</label>
+        <locationX>600</locationX>
+        <locationY>1760</locationY>
+        <allowBack>false</allowBack>
+        <allowFinish>true</allowFinish>
+        <allowPause>false</allowPause>
+        <fields>
+            <name>Plans_Error_Text</name>
+            <fieldText>&lt;p&gt;{!addedCount} location group(s) added, but the plans could not be added: {!$Flow.FaultMessage}&lt;/p&gt;&lt;p&gt;Add them with the group&apos;s ▾ menu, Browse Catalogs.&lt;/p&gt;</fieldText>
+            <fieldType>DisplayText</fieldType>
+        </fields>
+        <showFooter>true</showFooter>
+        <showHeader>true</showHeader>
+    </screens>
+    <screens>
         <name>Done_Screen</name>
         <label>Done</label>
         <locationX>314</locationX>
@@ -356,7 +421,7 @@
         <allowPause>false</allowPause>
         <fields>
             <name>Done_Text</name>
-            <fieldText>&lt;p&gt;{!addedCount} location group(s) added. Locations already on the quote were skipped. Open &lt;b&gt;Browse Catalogs&lt;/b&gt; and add each location&apos;s plan into its group.&lt;/p&gt;</fieldText>
+            <fieldText>&lt;p&gt;{!addedCount} location group(s) added (locations already on the quote were skipped). {!Add_Plans.message}&lt;/p&gt;&lt;p&gt;Add-ons, services and hardware: use each group&apos;s ▾ menu, Browse Catalogs.&lt;/p&gt;</fieldText>
             <fieldType>DisplayText</fieldType>
         </fields>
         <showFooter>true</showFooter>

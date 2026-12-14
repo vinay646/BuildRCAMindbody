@@ -1,0 +1,28 @@
+<template>
+    <div class="slds-m-bottom_small">
+        <lightning-combobox name="allPlan" label="Same plan for all locations" value={allPlan} options={options}
+            onchange={handleAll} class="slds-size_1-of-3"></lightning-combobox>
+    </div>
+    <table class="slds-table slds-table_bordered slds-table_cell-buffer" aria-label="Plan per location">
+        <thead>
+            <tr class="slds-line-height_reset">
+                <th scope="col"><div class="slds-truncate">Location</div></th>
+                <th scope="col"><div class="slds-truncate">City</div></th>
+                <th scope="col"><div class="slds-truncate">Plan</div></th>
+            </tr>
+        </thead>
+        <tbody>
+            <template for:each={rows} for:item="row">
+                <tr key={row.id}>
+                    <td><div class="slds-truncate" title={row.name}>{row.name}</div></td>
+                    <td><div class="slds-truncate">{row.city}</div></td>
+                    <td>
+                        <lightning-combobox name="plan" label="Plan" variant="label-hidden" value={row.plan}
+                            options={options} data-id={row.id} onchange={handleRow}></lightning-combobox>
+                    </td>
+                </tr>
+            </template>
+        </tbody>
+    </table>
+    <p class="slds-text-body_small slds-m-top_x-small">Add-ons, services and hardware: use the group's ▾ menu, Browse Catalogs, after this.</p>
+</template>
