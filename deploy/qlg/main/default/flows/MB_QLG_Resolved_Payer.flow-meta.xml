@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <assignments>
+        <name>Set_Payer</name>
+        <label>Set resolved payer</label>
+        <locationX>176</locationX>
+        <locationY>287</locationY>
+        <assignmentItems>
+            <assignToReference>$Record.Resolved_Payer__c</assignToReference>
+            <operator>Assign</operator>
+            <value><elementReference>fPayer</elementReference></value>
+        </assignmentItems>
+    </assignments>
+    <description>Location groups: stores who pays for each quote line group (Resolved Payer) when the group is created or its location changes: the quote's Overrided Resolved Payer, else the location account's Resolved Payer Id, else the location itself. Used by MB Order Location Payer to set each location order's billing account.</description>
+    <environments>Default</environments>
+    <formulas>
+        <name>fPayer</name>
+        <dataType>String</dataType>
+        <expression>IF(NOT(ISBLANK({!$Record.Quote.Overrided_Resolved_Payer__c})), {!$Record.Quote.Overrided_Resolved_Payer__c}, BLANKVALUE({!$Record.Location_Account__r.Resolved_Payer_Id__c}, {!$Record.Location_Account__c}))</expression>
+    </formulas>
+    <interviewLabel>MB QLG Resolved Payer {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>MB QLG Resolved Payer</label>
+    <processMetadataValues>
+        <name>BuilderType</name>
+        <value><stringValue>LightningFlowBuilder</stringValue></value>
+    </processMetadataValues>
+    <processMetadataValues>
+        <name>CanvasMode</name>
+        <value><stringValue>AUTO_LAYOUT_CANVAS</stringValue></value>
+    </processMetadataValues>
+    <processType>AutoLaunchedFlow</processType>
+    <start>
+        <locationX>50</locationX>
+        <locationY>0</locationY>
+        <connector><targetReference>Set_Payer</targetReference></connector>
+        <filterFormula>AND(NOT(ISBLANK({!$Record.Location_Account__c})), OR(ISNEW(), ISCHANGED({!$Record.Location_Account__c}), ISBLANK({!$Record.Resolved_Payer__c})))</filterFormula>
+        <object>QuoteLineGroup</object>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <triggerType>RecordBeforeSave</triggerType>
+    </start>
+    <status>Active</status>
+</Flow>

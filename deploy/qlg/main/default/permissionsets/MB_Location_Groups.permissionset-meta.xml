@@ -3,6 +3,11 @@
     <description>Location fields for quote line groups per location (Mindbody ARM).</description>
     <fieldPermissions>
         <editable>true</editable>
+        <field>QuoteLineGroup.Resolved_Payer__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>QuoteLineGroup.Location_Account__c</field>
         <readable>true</readable>
     </fieldPermissions>
