@@ -216,6 +216,9 @@
                             <value>QuoteLineItem.Product2.Name[Product2]</value>
                         </valueListItems>
                         <valueListItems>
+                            <value>QuoteLineItem.QuoteLineGroup.Name[QuoteLineGroup]</value>
+                        </valueListItems>
+                        <valueListItems>
                             <value>QuoteLineItem.Quantity</value>
                         </valueListItems>
                         <valueListItems>
