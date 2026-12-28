@@ -29,6 +29,7 @@ const fs = require('fs'), zlib = require('zlib');
   const toasts = await p.locator('.toastMessage, .slds-notify, [role=alert]').allInnerTexts(); console.log('TOASTS ' + JSON.stringify(toasts));
   const dialog = await p.locator('[role=dialog], .modal-container').allInnerTexts(); console.log('DIALOG ' + JSON.stringify(dialog).slice(0, 3000));
   await p.mouse.click(1267, 776); await p.waitForTimeout(15000); await shot('5_after_next');
+  await p.mouse.click(120, 430); await p.waitForTimeout(800); await p.mouse.click(1267, 605); await p.waitForTimeout(15000); await shot('6_products');
   const dlg = p.locator('[role=dialog]').last();
   console.log('DLG2 ' + (await dlg.innerText().catch(()=> '')).replace(/\s+/g,' ').slice(0, 2500));
   console.log('TOASTS2 ' + JSON.stringify(await p.locator('.toastMessage, .slds-notify, [role=alert]').allInnerTexts()));
