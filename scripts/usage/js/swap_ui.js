@@ -30,8 +30,11 @@ const fs = require('fs'), zlib = require('zlib');
   const dialog = await p.locator('[role=dialog], .modal-container').allInnerTexts(); console.log('DIALOG ' + JSON.stringify(dialog).slice(0, 3000));
   await p.mouse.click(1267, 776); await p.waitForTimeout(15000); await shot('5_after_next');
   await p.mouse.click(120, 430); await p.waitForTimeout(800); await p.mouse.click(1267, 605); await p.waitForTimeout(15000); await shot('6_products');
-  await p.mouse.click(1167, 269); await p.keyboard.type('Ultimate'); await p.keyboard.press('Enter'); await p.waitForTimeout(8000); await shot('7_search');
-  await p.locator('[role=dialog]').last().getByRole('button', { name: 'Add', exact: true }).first().click().catch(e => console.log('ADDERR ' + e.message.slice(0,150)));
+  await p.mouse.click(165, 382); await p.waitForTimeout(6000); await shot('7_subs');
+  const ult = p.getByText('Ultimate', { exact: true }).first();
+  await ult.scrollIntoViewIfNeeded().catch(()=>{}); await p.waitForTimeout(1000);
+  const ub = await ult.boundingBox().catch(()=>null); console.log('ULTBOX ' + JSON.stringify(ub));
+  if (ub) { await p.mouse.click(1220, ub.y + 8); }
   await p.waitForTimeout(4000); await shot('8_added');
   await p.mouse.click(1267, 720); await p.waitForTimeout(30000); await shot('9_submitted');
   const dlg = p.locator('[role=dialog]').last();
