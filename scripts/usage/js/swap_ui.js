@@ -31,7 +31,7 @@ const fs = require('fs'), zlib = require('zlib');
   await p.mouse.click(1267, 776); await p.waitForTimeout(15000); await shot('5_after_next');
   await p.mouse.click(120, 430); await p.waitForTimeout(800); await p.mouse.click(1267, 605); await p.waitForTimeout(15000); await shot('6_products');
   await p.mouse.click(165, 382); await p.waitForTimeout(6000); await shot('7_subs');
-  await p.mouse.move(800, 550); await p.mouse.wheel(0, 400); await p.waitForTimeout(2000); await shot('7b_scrolled');
+  await p.mouse.move(800, 550); for (let i=0;i<5;i++){ await p.mouse.wheel(0, 300); await p.waitForTimeout(3000); } await shot('7b_scrolled');
   let ub = null; for (const el of await p.getByText('Ultimate', { exact: true }).all()) { const b = await el.boundingBox().catch(()=>null); if (b && b.x > 380 && b.y > 300 && b.y < 690) ub = b; }
   console.log('ULTBOX ' + JSON.stringify(ub));
   if (ub) { await p.mouse.click(1220, ub.y + 8); }
